@@ -5,13 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    body { font-family: sans-serif; padding: 16px;
+    body { font-family: -apple-system, sans-serif; padding: 16px;
            background: var(--tg-theme-bg-color); color: var(--tg-theme-text-color); }
-    select, button { padding: 12px; font-size: 16px; margin: 6px 0; width: 100%;
-                     border-radius: 8px; box-sizing: border-box; }
+    h2 { text-align: center; font-size: 20px; }
+    select, button { padding: 12px; font-size: 16px; margin: 6px 0;
+                     width: 100%; border-radius: 8px; box-sizing: border-box; border: none; }
     select { border: 1px solid #999; background: #fff; color: #000; }
-    button { background: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);
-             border: none; }
+    button { background: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color); }
+    .card { background: #2a2a2a; padding: 14px; border-radius: 10px; margin: 8px 0; cursor: pointer; }
+    .card:active { opacity: 0.7; }
+    .card .num { font-size: 13px; opacity: 0.6; }
+    .card .name { font-size: 16px; font-weight: bold; }
     .question { font-size: 18px; margin: 16px 0; font-weight: bold; }
     .option { display: block; text-align: left; background: #eee; color: #000;
               margin: 6px 0; padding: 12px; border-radius: 8px; border: none;
@@ -20,31 +24,52 @@
     .wrong { background: #f44336 !important; color: #fff !important; }
     .hidden { display: none; }
     #result { margin: 12px 0; font-size: 15px; }
-    #stats { margin-top: 20px; font-size: 14px; opacity: 0.8; }
-    h2 { text-align: center; }
+    #stats { margin-top: 20px; font-size: 14px; opacity: 0.8; text-align: center; }
+    .desc { font-size: 15px; line-height: 1.5; margin: 12px 0; }
+    .tip { background: #333; padding: 10px; border-radius: 8px; font-size: 14px; margin: 10px 0; }
+    .back { background: #444; color: #fff; }
   </style>
 </head>
 <body>
-  <h2>📚 Тренажёр ЕГЭ / ОГЭ / ВПР</h2>
 
-  <select id="exam_type">
-    <option value="ЕГЭ">ЕГЭ</option>
-    <option value="ОГЭ">ОГЭ</option>
-    <option value="ВПР">ВПР</option>
-  </select>
+  <!-- Экран 1: выбор экзамена -->
+  <div id="screen_select">
+    <h2>📚 Тренажёр ЕГЭ / ОГЭ / ВПР</h2>
+    <select id="exam_type">
+      <option value="ЕГЭ">ЕГЭ</option>
+      <option value="ОГЭ" selected>ОГЭ</option>
+      <option value="ВПР">ВПР</option>
+    </select>
+    <select id="subject">
+      <option value="Математика">Математика</option>
+      <option value="Русский язык">Русский язык</option>
+    </select>
+    <button id="showTasksBtn">Показать задания</button>
+  </div>
 
-  <select id="subject">
-    <option value="Математика">Математика</option>
-    <option value="Русский язык">Русский язык</option>
-  </select>
+  <!-- Экран 2: список заданий -->
+  <div id="screen_list" class="hidden">
+    <h2 id="list_title">Задания</h2>
+    <div id="task_list"></div>
+    <button class="back" onclick="showScreen('screen_select')">← Назад</button>
+  </div>
 
-  <button id="startBtn">Начать</button>
+  <!-- Экран 3: описание задания -->
+  <div id="screen_detail" class="hidden">
+    <h2 id="detail_title"></h2>
+    <div id="detail_desc" class="desc"></div>
+    <div id="detail_tip" class="tip hidden"></div>
+    <button id="solveBtn">▶ Решать пример</button>
+    <button class="back" onclick="showScreen('screen_list')">← К списку заданий</button>
+  </div>
 
-  <div id="quiz" class="hidden">
+  <!-- Экран 4: решение -->
+  <div id="screen_quiz" class="hidden">
     <div id="question" class="question"></div>
     <div id="options"></div>
     <div id="result"></div>
-    <button id="nextBtn" class="hidden">Следующий вопрос →</button>
+    <button id="nextBtn" class="hidden">Следующий пример →</button>
+    <button class="back" onclick="showScreen('screen_list')">← К списку заданий</button>
   </div>
 
   <div id="stats"></div>
@@ -54,7 +79,15 @@
     tg.ready();
     tg.expand();
     const initData = tg.initData;
+
     let currentQuestionId = null;
+    let currentTaskNumber = null;
+
+    function showScreen(id) {
+      ['screen_select','screen_list','screen_detail','screen_quiz'].forEach(s => {
+        document.getElementById(s).classList.toggle('hidden', s !== id);
+      });
+    }
 
     async function loadStats() {
       try {
@@ -71,19 +104,83 @@
       } catch (e) { console.error(e); }
     }
 
-    async function getQuestion() {
-      const exam_type = document.getElementById('exam_type').value;
+    // --- Загрузка списка заданий ---
+    document.getElementById('showTasksBtn').onclick = async () => {
+      const exam = document.getElementById('exam_type').value;
       const subject = document.getElementById('subject').value;
+
       const r = await fetch(
-        `/api/exam/question?exam_type=${encodeURIComponent(exam_type)}&subject=${encodeURIComponent(subject)}`
+        `/api/exam/task_numbers?exam_type=${encodeURIComponent(exam)}&subject=${encodeURIComponent(subject)}`
       );
-      const q = await r.json();
-      if (q.error) {
-        tg.showAlert('Вопросы для этого раздела пока не добавлены.');
+      const j = await r.json();
+
+      if (!j.tasks || j.tasks.length === 0) {
+        tg.showAlert('Задания для этого раздела пока не добавлены.');
         return;
       }
+
+      document.getElementById('list_title').innerText =
+        `${exam} · ${subject} — выберите задание`;
+
+      const list = document.getElementById('task_list');
+      list.innerHTML = '';
+
+      j.tasks.forEach(task => {
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.innerHTML = `<div class="num">Задание ${task.number}</div>
+                         <div class="name">${task.title}</div>`;
+        div.onclick = () => openDetail(task);
+        list.appendChild(div);
+      });
+
+      showScreen('screen_list');
+    };
+
+    // --- Открытие описания задания ---
+    let currentTask = null;
+
+    function openDetail(task) {
+      currentTask = task;
+      document.getElementById('detail_title').innerText =
+        `Задание ${task.number}: ${task.title}`;
+      document.getElementById('detail_desc').innerText = task.description;
+
+      const tipEl = document.getElementById('detail_tip');
+      if (task.tip) {
+        tipEl.innerText = '💡 ' + task.tip;
+        tipEl.classList.remove('hidden');
+      } else {
+        tipEl.classList.add('hidden');
+      }
+
+      document.getElementById('solveBtn').style.display =
+        task.has_generator ? 'block' : 'none';
+
+      showScreen('screen_detail');
+    }
+
+    // --- Решение примера ---
+    document.getElementById('solveBtn').onclick = async () => {
+      if (!currentTask) return;
+      currentTaskNumber = currentTask.number;
+
+      const exam = document.getElementById('exam_type').value;
+      const subject = document.getElementById('subject').value;
+
+      const r = await fetch(
+        `/api/exam/question?exam_type=${encodeURIComponent(exam)}&subject=${encodeURIComponent(subject)}&task_number=${currentTaskNumber}`
+      );
+      const q = await r.json();
+
+      if (q.error) {
+        tg.showAlert('Не удалось получить задание.');
+        return;
+      }
+
       currentQuestionId = q.id;
       document.getElementById('question').innerText = q.question_text;
+
       const opts = document.getElementById('options');
       opts.innerHTML = '';
       q.options.forEach((opt, idx) => {
@@ -93,16 +190,22 @@
         btn.onclick = () => submitAnswer(idx);
         opts.appendChild(btn);
       });
+
       document.getElementById('result').innerText = '';
       document.getElementById('nextBtn').classList.add('hidden');
-      document.getElementById('quiz').classList.remove('hidden');
-    }
+
+      showScreen('screen_quiz');
+    };
 
     async function submitAnswer(idx) {
       const r = await fetch('/api/exam/answer', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({initData, question_id: currentQuestionId, answer: idx})
+        body: JSON.stringify({
+          initData,
+          question_id: currentQuestionId,
+          answer: idx
+        })
       });
       const j = await r.json();
       if (j.error) { tg.showAlert('Ошибка'); return; }
@@ -116,13 +219,41 @@
 
       document.getElementById('result').innerText =
         (j.correct ? '✅ Верно! ' : '❌ Неверно. ') + j.explanation;
+
       document.getElementById('nextBtn').classList.remove('hidden');
       loadStats();
       tg.HapticFeedback.notificationOccurred(j.correct ? 'success' : 'error');
     }
 
-    document.getElementById('startBtn').onclick = () => { getQuestion(); loadStats(); };
-    document.getElementById('nextBtn').onclick = getQuestion;
+    // --- Следующий пример того же номера ---
+    document.getElementById('nextBtn').onclick = async () => {
+      if (currentTaskNumber === null) return;
+      // Переиспользуем логику solveBtn
+      const exam = document.getElementById('exam_type').value;
+      const subject = document.getElementById('subject').value;
+
+      const r = await fetch(
+        `/api/exam/question?exam_type=${encodeURIComponent(exam)}&subject=${encodeURIComponent(subject)}&task_number=${currentTaskNumber}`
+      );
+      const q = await r.json();
+      if (q.error) return;
+
+      currentQuestionId = q.id;
+      document.getElementById('question').innerText = q.question_text;
+
+      const opts = document.getElementById('options');
+      opts.innerHTML = '';
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'option';
+        btn.innerText = opt;
+        btn.onclick = () => submitAnswer(idx);
+        opts.appendChild(btn);
+      });
+
+      document.getElementById('result').innerText = '';
+      document.getElementById('nextBtn').classList.add('hidden');
+    };
 
     loadStats();
   </script>
