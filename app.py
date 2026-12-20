@@ -151,12 +151,15 @@ def webhook(token):
 
 @app.route('/set_webhook')
 def set_webhook():
-    base = request.url_root.rstrip('/')
-    url = f"{base}/webhook/{BOT_TOKEN}"
-    bot.remove_webhook()
-    bot.set_webhook(url=url)
-    return f"Webhook set: {url}"
-
+    try:
+        base = request.url_root.rstrip('/')
+        url = f"{base}/webhook/{BOT_TOKEN}"
+        bot.remove_webhook()
+        res = bot.set_webhook(url=url)
+        return f"Webhook set: {url} | result: {res}"
+    except Exception as e:
+        return f"ERROR: {e}", 500
+    
 
 # ============ СТРАНИЦЫ ============
 @app.route('/')
