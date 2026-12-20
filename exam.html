@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body { font-family: sans-serif; padding: 16px;
+           background: var(--tg-theme-bg-color); color: var(--tg-theme-text-color); }
+    select, button { padding: 12px; font-size: 16px; margin: 6px 0; width: 100%;
+                     border-radius: 8px; box-sizing: border-box; }
+    select { border: 1px solid #999; background: #fff; color: #000; }
+    button { background: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);
+             border: none; }
+    .question { font-size: 18px; margin: 16px 0; font-weight: bold; }
+    .option { display: block; text-align: left; background: #eee; color: #000;
+              margin: 6px 0; padding: 12px; border-radius: 8px; border: none;
+              width: 100%; font-size: 16px; }
+    .correct { background: #4caf50 !important; color: #fff !important; }
+    .wrong { background: #f44336 !important; color: #fff !important; }
+    .hidden { display: none; }
+    #result { margin: 12px 0; font-size: 15px; }
+    #stats { margin-top: 20px; font-size: 14px; opacity: 0.8; }
+    h2 { text-align: center; }
+  </style>
+</head>
+<body>
+  <h2>📚 Тренажёр ЕГЭ / ОГЭ / ВПР</h2>
+
+  <select id="exam_type">
+    <option value="ЕГЭ">ЕГЭ</option>
+    <option value="ОГЭ">ОГЭ</option>
+    <option value="ВПР">ВПР</option>
+  </select>
+
+  <select id="subject">
+    <option value="Математика">Математика</option>
+    <option value="Русский язык">Русский язык</option>
+  </select>
+
+  <button id="startBtn">Начать</button>
+
+  <div id="quiz" class="hidden">
+    <div id="question" class="question"></div>
+    <div id="options"></div>
+    <div id="result"></div>
+    <button id="nextBtn" class="hidden">Следующий вопрос →</button>
+  </div>
+
+  <div id="stats"></div>
+
+  <script>
+    const tg = Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+    const initData = tg.initData;
+    let currentQuestionId = null;
+
+    async function loadStats() {
+      try {
+        const r = await fetch('/api/exam/stats', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({initData})
+        });
+        const j = await r.json();
+        if (j.total !== undefined) {
+          document.getElementById('stats').innerText =
+            `📊 Статистика: ${j.correct} из ${j.total} верно`;
+        }
+      } catch (e) { console.error(e); }
+    }
+
+    async function getQuestion() {
+      const exam_type = document.getElementById('exam_type').value;
+      const subject = document.getElementById('subject').value;
+      const r = await fetch(
+        `/api/exam/question?exam_type=${encodeURIComponent(exam_type)}&subject=${encodeURIComponent(subject)}`
+      );
+      const q = await r.json();
+      if (q.error) {
+        tg.showAlert('Вопросы для этого раздела пока не добавлены.');
+        return;
+      }
+      currentQuestionId = q.id;
+      document.getElementById('question').innerText = q.question_text;
+      const opts = document.getElementById('options');
+      opts.innerHTML = '';
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'option';
+        btn.innerText = opt;
+        btn.onclick = () => submitAnswer(idx);
+        opts.appendChild(btn);
+      });
+      document.getElementById('result').innerText = '';
+      document.getElementById('nextBtn').classList.add('hidden');
+      document.getElementById('quiz').classList.remove('hidden');
+    }
+
+    async function submitAnswer(idx) {
+      const r = await fetch('/api/exam/answer', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({initData, question_id: currentQuestionId, answer: idx})
+      });
+      const j = await r.json();
+      if (j.error) { tg.showAlert('Ошибка'); return; }
+
+      const opts = document.getElementById('options').children;
+      for (let i = 0; i < opts.length; i++) {
+        opts[i].disabled = true;
+        if (i === j.correct_index) opts[i].classList.add('correct');
+        else if (i === idx && !j.correct) opts[i].classList.add('wrong');
+      }
+
+      document.getElementById('result').innerText =
+        (j.correct ? '✅ Верно! ' : '❌ Неверно. ') + j.explanation;
+      document.getElementById('nextBtn').classList.remove('hidden');
+      loadStats();
+      tg.HapticFeedback.notificationOccurred(j.correct ? 'success' : 'error');
+    }
+
+    document.getElementById('startBtn').onclick = () => { getQuestion(); loadStats(); };
+    document.getElementById('nextBtn').onclick = getQuestion;
+
+    loadStats();
+  </script>
+</body>
+</html>
