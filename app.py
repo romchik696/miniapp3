@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 from urllib.parse import parse_qsl
+import os
 
 import telebot
 from telebot import types
@@ -16,15 +17,20 @@ from db import (
 # ============ НАСТРОЙКИ ============
 BOT_TOKEN = "9240003020:AAFwEiGO2tPo5-Spsa0_GnoS0F5iUnQ5CHo"
 
-bot = telebot.TeleBot(BOT_TOKEN)
+bot = telebot.TeleBot(BOT_TOKEN, threaded=False)
 app = Flask(__name__)
+
+# Render автоматически задаёт эту переменную окружения
+BASE_URL = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip('/') + "/"
 
 
 # ============ БАЗОВЫЙ URL ============
 def get_base_url():
+    if BASE_URL:
+        return BASE_URL
     if has_request_context():
         return request.url_root.rstrip('/') + '/'
-    return ""
+    return "https://miniapp3.onrender.com/"
 
 
 # ============ ДЕМО-ВОПРОСЫ ============
