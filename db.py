@@ -14,10 +14,12 @@ def get_conn():
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         exam_type TEXT,
         subject TEXT,
+        task_number INTEGER,
         question_text TEXT,
         options TEXT,
         correct INTEGER,
-        explanation TEXT
+        explanation TEXT,
+        source TEXT
     )""")
     conn.execute("""CREATE TABLE IF NOT EXISTS attempts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -30,6 +32,7 @@ def get_conn():
     return conn
 
 
+# ---------- Баланс ----------
 def get_balance(user_id):
     conn = get_conn()
     conn.execute("INSERT OR IGNORE INTO users (user_id) VALUES (?)", (user_id,))
@@ -65,14 +68,27 @@ def set_claim_time(user_id):
     conn.close()
 
 
-def add_question(exam_type, subject, question_text, options, correct, explanation):
+# ---------- Вопросы ----------
+def add_question(exam_type, subject, task_number, question_text, options, correct, explanation, source="ФИПИ"):
     conn = get_conn()
     conn.execute(
-        "INSERT INTO questions (exam_type, subject, question_text, options, correct, explanation) VALUES (?,?,?,?,?,?)",
-        (exam_type, subject, question_text, json.dumps(options, ensure_ascii=False), correct, explanation)
+        "INSERT INTO questions (exam_type, subject, task_number, question_text, options, correct, explanation, source) VALUES (?,?,?,?,?,?,?,?)",
+        (exam_type, subject, task_number, question_text, json.dumps(options, ensure_ascii=False), correct, explanation, source)
     )
     conn.commit()
     conn.close()
+
+
+def add_generated_question(exam_type, subject, task):
+    conn = get_conn()
+    cur = conn.execute(
+        "INSERT INTO questions (exam_type, subject, task_number, question_text, options, correct, explanation, source) VALUES (?,?,?,?,?,?,?,?)",
+        (exam_type, subject, task["task_number"], task["text"], json.dumps(task["options"], ensure_ascii=False), task["correct"], task["explanation"], "generated")
+    )
+    qid = cur.lastrowid
+    conn.commit()
+    conn.close()
+    return qid
 
 
 def count_questions():
@@ -82,12 +98,28 @@ def count_questions():
     return n
 
 
-def get_random_question(exam_type, subject):
+def get_task_numbers(exam_type, subject):
     conn = get_conn()
-    row = conn.execute(
-        "SELECT id, question_text, options, correct, explanation FROM questions WHERE exam_type=? AND subject=? ORDER BY RANDOM() LIMIT 1",
+    rows = conn.execute(
+        "SELECT DISTINCT task_number FROM questions WHERE exam_type=? AND subject=? AND task_number IS NOT NULL ORDER BY task_number",
         (exam_type, subject)
-    ).fetchone()
+    ).fetchall()
+    conn.close()
+    return [r[0] for r in rows]
+
+
+def get_random_question(exam_type, subject, task_number=None):
+    conn = get_conn()
+    if task_number is not None:
+        row = conn.execute(
+            "SELECT id, question_text, options, correct, explanation FROM questions WHERE exam_type=? AND subject=? AND task_number=? ORDER BY RANDOM() LIMIT 1",
+            (exam_type, subject, task_number)
+        ).fetchone()
+    else:
+        row = conn.execute(
+            "SELECT id, question_text, options, correct, explanation FROM questions WHERE exam_type=? AND subject=? ORDER BY RANDOM() LIMIT 1",
+            (exam_type, subject)
+        ).fetchone()
     conn.close()
     if not row:
         return None
