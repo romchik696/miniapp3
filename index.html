@@ -12,7 +12,7 @@
   </style>
 </head>
 <body>
-  <h1>Баланс: <span id="balance">...</span></h1>
+  <h1>Баланс: <span id="balance">0$</span></h1>
   <button id="btn">💰 Получить 1000$</button>
 
   <script>
@@ -22,30 +22,50 @@
     const initData = tg.initData;
 
     async function load() {
-      const r = await fetch('/api/me', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({initData})
-      });
-      const j = await r.json();
-      if (j.balance !== undefined) {
-        document.getElementById('balance').innerText = j.balance + '$';
+      try {
+        if (!initData) {
+          document.getElementById('balance').innerText = '0$';
+          return;
+        }
+        const r = await fetch('/api/me', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({initData})
+        });
+        const j = await r.json();
+        if (j.balance !== undefined) {
+          document.getElementById('balance').innerText = j.balance + '$';
+        } else {
+          console.error('API error:', j);
+          document.getElementById('balance').innerText = '0$';
+        }
+      } catch (e) {
+        console.error(e);
+        document.getElementById('balance').innerText = '0$';
       }
     }
 
     document.getElementById('btn').onclick = async () => {
-      const r = await fetch('/api/click', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({initData})
-      });
-      const j = await r.json();
-      if (j.error === 'already_claimed') {
-        tg.showAlert('Вы уже получали бонус сегодня. Попробуйте завтра!');
-        return;
+      try {
+        const r = await fetch('/api/click', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({initData})
+        });
+        const j = await r.json();
+        if (j.error === 'already_claimed') {
+          tg.showAlert('Вы уже получали бонус сегодня. Попробуйте завтра!');
+          return;
+        }
+        if (j.balance !== undefined) {
+          document.getElementById('balance').innerText = j.balance + '$';
+          tg.HapticFeedback.notificationOccurred('success');
+        } else {
+          console.error('API error:', j);
+        }
+      } catch (e) {
+        console.error(e);
       }
-      document.getElementById('balance').innerText = j.balance + '$';
-      tg.HapticFeedback.notificationOccurred('success');
     };
 
     load();
