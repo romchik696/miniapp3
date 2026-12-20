@@ -60,20 +60,32 @@ seed_questions()
 def validate_init_data(init_data):
     if not init_data:
         return None
-    data = dict(parse_qsl(init_data, keep_blank_values=True))
-    hash_ = data.pop('hash', None)
-    data.pop('signature', None)
-    if not hash_:
-        return None
-    check_string = '\n'.join(f"{k}={v}" for k, v in sorted(data.items()))
-    secret = hmac.new(b"WebAppData", BOT_TOKEN.strip().encode(), hashlib.sha256).digest()
-    calc = hmac.new(secret, check_string.encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(calc, hash_):
-        return None
-    try:
-        return json.loads(data['user'])['id']
-    except Exception:
-        return None
+
+    token = BOT_TOKEN.strip()
+
+    # Пробуем два варианта: с исключением signature и с его включением в HMAC
+    for drop_signature in (True, False):
+        data = dict(parse_qsl(init_data, keep_blank_values=True))
+        hash_ = data.pop('hash', None)
+        if not hash_:
+            continue
+
+        if drop_signature:
+            check_data = {k: v for k, v in data.items() if k != 'signature'}
+        else:
+            check_data = data
+
+        check_string = '\n'.join(f"{k}={v}" for k, v in sorted(check_data.items()))
+        secret = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
+        calc = hmac.new(secret, check_string.encode(), hashlib.sha256).hexdigest()
+
+        if hmac.compare_digest(calc, hash_):
+            try:
+                return json.loads(data['user'])['id']
+            except Exception:
+                return None
+
+    return None
 
 
 # ============ БОТ ============
