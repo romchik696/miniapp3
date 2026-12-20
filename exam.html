@@ -55,6 +55,15 @@
     .info-card th {
       background: #333;
     }
+    .inch-note {
+      background: #2d2d2d;
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin: 8px 0;
+      font-size: 13px;
+      color: #ffd54f;
+      line-height: 1.4;
+    }
   </style>
 </head>
 <body>
@@ -104,6 +113,12 @@
         <text x="20" y="78" fill="#bbb" font-size="12">70 — высота профиля, % от ширины</text>
         <text x="20" y="96" fill="#bbb" font-size="12">R — радиальная, 12 — диаметр диска в дюймах</text>
       </svg>
+
+      <div class="inch-note">
+        📏 <b>1 дюйм = 25,4 мм</b> (1 дюйм = 2,54 см)<br>
+        Диаметр колеса: <b>D = d<sub>диска</sub> · 25,4 + 2 · H</b>,<br>
+        где H = ширина · профиль / 100.
+      </div>
 
       <table>
         <tr>
