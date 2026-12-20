@@ -1,5 +1,4 @@
 import hashlib
-from task_info import TASK_INFO
 import hmac
 import json
 import os
@@ -11,6 +10,7 @@ from telebot import types
 from flask import Flask, request, send_file, jsonify, has_request_context
 
 from generators import GENERATORS
+from task_info import TASK_INFO
 from db import (
     get_balance, add_balance, can_claim, set_claim_time,
     count_questions, add_question, get_random_question, get_question_by_id,
@@ -23,65 +23,34 @@ BOT_TOKEN = "9240003020:AAFwEiGO2tPo5-Spsa0_GnoS0F5iUnQ5CHo"
 bot = telebot.TeleBot(BOT_TOKEN, threaded=False)
 app = Flask(__name__)
 
-# Render сам задаёт эту переменную окружения
-BASE_URL = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip('/') + "/"
+BASE_URL = "https://miniapp3.onrender.com/"
 
 
-# ============ БАЗОВЫЙ URL ============
 def get_base_url():
-    if BASE_URL and BASE_URL != "/":
-        return BASE_URL
-    if has_request_context():
-        return request.url_root.rstrip('/') + '/'
-    return "https://miniapp3.onrender.com/"
+    return BASE_URL
 
 
-# ============ ДЕМО-ВОПРОСЫ (не-математические) ============
+# ============ ДЕМО-ВОПРОСЫ (русский язык) ============
 def seed_questions():
     if count_questions() > 0:
         return
 
-    # Русский язык (ЕГЭ)
-    add_question(
-        "ЕГЭ", "Русский язык", 1,
-        "В каком слове ударение падает на второй слог?",
-        ["звонит", "торты", "банты", "шарфы"], 0,
-        "Правильно: звони́т.", source="demo"
-    )
-    add_question(
-        "ЕГЭ", "Русский язык", 1,
-        "Укажите слово с приставкой ПРЕ-",
-        ["прекрасный", "приехать", "пришить", "присесть"], 0,
-        "«Прекрасный» — приставка ПРЕ- в значении «очень».", source="demo"
-    )
-    add_question(
-        "ЕГЭ", "Русский язык", 2,
-        "В каком слове пишется НН?",
-        ["деревянный", "серебряный", "стекляный", "кожаный"], 0,
-        "Деревянный — исключение, пишется НН.", source="demo"
-    )
-
-    # Русский язык (ОГЭ)
-    add_question(
-        "ОГЭ", "Русский язык", 1,
-        "Укажите слово с чередующейся гласной в корне",
-        ["растение", "вода", "лесной", "зима"], 0,
-        "Корень -раст-/-рос- — чередующийся.", source="demo"
-    )
-    add_question(
-        "ОГЭ", "Русский язык", 2,
-        "В каком слове пишется НН?",
-        ["деревянный", "серебряный", "стекляный", "кожаный"], 0,
-        "Деревянный — исключение, пишется НН.", source="demo"
-    )
-
-    # Русский язык (ВПР)
-    add_question(
-        "ВПР", "Русский язык", 1,
-        "Какая часть речи отвечает на вопросы «какой?», «какая?», «какое?»",
-        ["Существительное", "Прилагательное", "Глагол", "Наречие"], 1,
-        "Это имя прилагательное.", source="demo"
-    )
+    add_question("ОГЭ", "Русский язык", 1,
+                 "В каком слове ударение падает на второй слог?",
+                 ["звонит", "торты", "банты", "шарфы"], 0,
+                 "Правильно: звони́т.", source="demo")
+    add_question("ОГЭ", "Русский язык", 2,
+                 "В каком слове пишется НН?",
+                 ["деревянный", "серебряный", "стекляный", "кожаный"], 0,
+                 "Деревянный — исключение, пишется НН.", source="demo")
+    add_question("ЕГЭ", "Русский язык", 1,
+                 "В каком слове ударение падает на второй слог?",
+                 ["звонит", "торты", "банты", "шарфы"], 0,
+                 "Правильно: звони́т.", source="demo")
+    add_question("ЕГЭ", "Русский язык", 2,
+                 "Укажите слово с приставкой ПРЕ-",
+                 ["прекрасный", "приехать", "пришить", "присесть"], 0,
+                 "«Прекрасный» — приставка ПРЕ- в значении «очень».", source="demo")
 
 
 seed_questions()
@@ -91,12 +60,13 @@ seed_questions()
 def validate_init_data(init_data):
     if not init_data:
         return None
-    data = dict(parse_qsl(init_data))
+    data = dict(parse_qsl(init_data, keep_blank_values=True))
     hash_ = data.pop('hash', None)
+    data.pop('signature', None)
     if not hash_:
         return None
     check_string = '\n'.join(f"{k}={v}" for k, v in sorted(data.items()))
-    secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+    secret = hmac.new(b"WebAppData", BOT_TOKEN.strip().encode(), hashlib.sha256).digest()
     calc = hmac.new(secret, check_string.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(calc, hash_):
         return None
@@ -114,14 +84,10 @@ def start(message):
     base = get_base_url()
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(
-        types.InlineKeyboardButton(
-            "🚀 Открыть Mini App (баланс)",
-            web_app=types.WebAppInfo(url=base)
-        ),
-        types.InlineKeyboardButton(
-            "📚 Тренажёр ЕГЭ/ОГЭ/ВПР",
-            web_app=types.WebAppInfo(url=base + "exam")
-        )
+        types.InlineKeyboardButton("🚀 Открыть Mini App (баланс)",
+                                   web_app=types.WebAppInfo(url=base)),
+        types.InlineKeyboardButton("📚 Тренажёр ЕГЭ/ОГЭ/ВПР",
+                                   web_app=types.WebAppInfo(url=base + "exam"))
     )
     bot.send_message(uid, f"Ваш баланс: {bal}$\n\nВыберите действие:", reply_markup=markup)
 
@@ -130,10 +96,8 @@ def start(message):
 def exam(message):
     base = get_base_url()
     markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton(
-        "📚 Открыть тренажёр",
-        web_app=types.WebAppInfo(url=base + "exam")
-    ))
+    markup.add(types.InlineKeyboardButton("📚 Открыть тренажёр",
+                                          web_app=types.WebAppInfo(url=base + "exam")))
     bot.send_message(message.chat.id, "Нажмите кнопку:", reply_markup=markup)
 
 
@@ -201,10 +165,8 @@ def api_click():
     uid = validate_init_data((request.json or {}).get('initData'))
     if not uid:
         return jsonify(error='bad initData'), 403
-
     if not can_claim(uid):
         return jsonify(error='already_claimed', balance=get_balance(uid)), 400
-
     set_claim_time(uid)
     bal = add_balance(uid, 1000)
     try:
@@ -237,7 +199,26 @@ def api_task_numbers():
         })
 
     return jsonify(tasks=tasks)
-    
+
+
+@app.route('/api/exam/practice_block')
+def api_practice_block():
+    exam_type = request.args.get('exam_type', 'ОГЭ')
+    subject = request.args.get('subject', 'Математика')
+    if exam_type == "ОГЭ" and subject == "Математика":
+        questions = GENERATORS[("ОГЭ", "Математика")][1]()
+        result = []
+        for q in questions:
+            q["task_number"] = 1
+            qid = add_generated_question(exam_type, subject, q)
+            result.append({
+                "id": qid,
+                "question_text": q["text"],
+                "options": q["options"]
+            })
+        return jsonify(questions=result)
+    return jsonify(error='no_block'), 404
+
 
 @app.route('/api/exam/question')
 def api_exam_question():
@@ -253,7 +234,6 @@ def api_exam_question():
 
     gen = GENERATORS.get((exam_type, subject), {})
 
-    # Если номер не выбран — берём случайный из доступных (генератор + база)
     if task_number is None:
         available = set(gen.keys())
         db_numbers = get_task_numbers(exam_type, subject) or []
@@ -262,18 +242,16 @@ def api_exam_question():
             return jsonify(error='no_questions'), 404
         task_number = random.choice(sorted(available))
 
-    # 1) Если для номера есть генератор — генерируем новый вариант
+    if task_number == 1 and exam_type == "ОГЭ" and subject == "Математика":
+        return jsonify(error='use_practice_block'), 400
+
     if task_number in gen:
         task = gen[task_number]()
+        task["task_number"] = task_number
         qid = add_generated_question(exam_type, subject, task)
-        return jsonify(
-            id=qid,
-            task_number=task["task_number"],
-            question_text=task["text"],
-            options=task["options"]
-        )
+        return jsonify(id=qid, task_number=task_number,
+                       question_text=task["text"], options=task["options"])
 
-    # 2) Иначе — берём из базы (ФИПИ / демо)
     q = get_random_question(exam_type, subject, task_number)
     if not q:
         return jsonify(error='no_questions'), 404
@@ -287,21 +265,14 @@ def api_exam_answer():
     uid = validate_init_data(data.get('initData'))
     if not uid:
         return jsonify(error='bad initData'), 403
-
     qid = data.get('question_id')
     answer = data.get('answer')
     q = get_question_by_id(qid)
     if not q:
         return jsonify(error='not_found'), 404
-
     is_correct = (answer == q['correct'])
     save_attempt(uid, qid, answer, is_correct)
-
-    return jsonify(
-        correct=is_correct,
-        correct_index=q['correct'],
-        explanation=q['explanation']
-    )
+    return jsonify(correct=is_correct, correct_index=q['correct'], explanation=q['explanation'])
 
 
 @app.route('/api/exam/stats', methods=['POST'])
