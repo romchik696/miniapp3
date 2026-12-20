@@ -14,7 +14,7 @@ from db import (
 )
 
 # ============ НАСТРОЙКИ ============
-BOT_TOKEN = "9240003020:AAGvfLOplT2r_U8qO8jmT4d4tJEq5s1-XMY"
+BOT_TOKEN = "9240003020:AAFwEiGO2tPo5-Spsa0_GnoS0F5iUnQ5CHo"
 
 bot = telebot.TeleBot(BOT_TOKEN)
 app = Flask(__name__)
