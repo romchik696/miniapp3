@@ -32,7 +32,6 @@ def get_conn():
     return conn
 
 
-# ---------- Баланс ----------
 def get_balance(user_id):
     conn = get_conn()
     conn.execute("INSERT OR IGNORE INTO users (user_id) VALUES (?)", (user_id,))
@@ -68,8 +67,7 @@ def set_claim_time(user_id):
     conn.close()
 
 
-# ---------- Вопросы ----------
-def add_question(exam_type, subject, task_number, question_text, options, correct, explanation, source="ФИПИ"):
+def add_question(exam_type, subject, task_number, question_text, options, correct, explanation, source="demo"):
     conn = get_conn()
     conn.execute(
         "INSERT INTO questions (exam_type, subject, task_number, question_text, options, correct, explanation, source) VALUES (?,?,?,?,?,?,?,?)",
