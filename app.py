@@ -1,4 +1,5 @@
 import hashlib
+from task_info import TASK_INFO
 import hmac
 import json
 import os
@@ -223,8 +224,20 @@ def api_task_numbers():
     gen = GENERATORS.get((exam_type, subject), {})
     numbers.update(gen.keys())
 
-    return jsonify(task_numbers=sorted(numbers))
+    info = TASK_INFO.get((exam_type, subject), {})
+    tasks = []
+    for n in sorted(numbers):
+        item = info.get(n, {})
+        tasks.append({
+            "number": n,
+            "title": item.get("title", f"Задание {n}"),
+            "description": item.get("description", "Описание типа задания пока не добавлено."),
+            "tip": item.get("tip", ""),
+            "has_generator": n in gen,
+        })
 
+    return jsonify(tasks=tasks)
+    
 
 @app.route('/api/exam/question')
 def api_exam_question():
