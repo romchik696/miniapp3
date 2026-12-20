@@ -28,10 +28,38 @@
     .desc { font-size: 15px; line-height: 1.5; margin: 12px 0; }
     .tip { background: #333; padding: 10px; border-radius: 8px; font-size: 14px; margin: 10px 0; }
     .back { background: #444; color: #fff; }
+
+    .info-card {
+      background: #1f1f1f;
+      padding: 12px;
+      border-radius: 10px;
+      margin: 10px 0;
+      text-align: left;
+      border: 1px solid #444;
+    }
+    .info-card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+    .info-card table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    .info-card th, .info-card td {
+      border: 1px solid #555;
+      padding: 4px;
+      text-align: center;
+    }
+    .info-card th {
+      background: #333;
+    }
   </style>
 </head>
 <body>
 
+  <!-- Экран 1: выбор экзамена -->
   <div id="screen_select">
     <h2>📚 Тренажёр ЕГЭ / ОГЭ / ВПР</h2>
     <select id="exam_type">
@@ -46,12 +74,14 @@
     <button id="showTasksBtn">Показать задания</button>
   </div>
 
+  <!-- Экран 2: список заданий -->
   <div id="screen_list" class="hidden">
     <h2 id="list_title">Задания</h2>
     <div id="task_list"></div>
     <button class="back" onclick="showScreen('screen_select')">← Назад</button>
   </div>
 
+  <!-- Экран 3: описание задания -->
   <div id="screen_detail" class="hidden">
     <h2 id="detail_title"></h2>
     <div id="detail_desc" class="desc"></div>
@@ -60,7 +90,35 @@
     <button class="back" onclick="showScreen('screen_list')">← К списку заданий</button>
   </div>
 
+  <!-- Экран 4: решение -->
   <div id="screen_quiz" class="hidden">
+
+    <!-- Информационная карточка для блока 1–5 «Шины» -->
+    <div id="practice_info" class="info-card hidden">
+      <h3>Шины: маркировка и таблица</h3>
+
+      <svg viewBox="0 0 320 120" width="100%" height="auto">
+        <rect x="5" y="5" width="310" height="110" rx="12" fill="#1f1f1f" stroke="#555"/>
+        <text x="20" y="35" fill="#fff" font-size="18" font-weight="bold">175/70 R12</text>
+        <text x="20" y="60" fill="#bbb" font-size="12">175 — ширина, мм</text>
+        <text x="20" y="78" fill="#bbb" font-size="12">70 — высота профиля, % от ширины</text>
+        <text x="20" y="96" fill="#bbb" font-size="12">R — радиальная, 12 — диаметр диска в дюймах</text>
+      </svg>
+
+      <table>
+        <tr>
+          <th>Диаметр диска, дюймы</th>
+          <th>Допустимая ширина шин, мм</th>
+        </tr>
+        <tr><td>12</td><td>165, 175, 185</td></tr>
+        <tr><td>13</td><td>175, 185, 195</td></tr>
+        <tr><td>14</td><td>175, 185, 195, 205</td></tr>
+        <tr><td>15</td><td>195, 205, 215</td></tr>
+        <tr><td>16</td><td>205, 215</td></tr>
+        <tr><td>17</td><td>215, 225</td></tr>
+      </table>
+    </div>
+
     <div id="question" class="question"></div>
     <div id="options"></div>
     <div id="result"></div>
@@ -86,6 +144,9 @@
       ['screen_select','screen_list','screen_detail','screen_quiz'].forEach(s => {
         document.getElementById(s).classList.toggle('hidden', s !== id);
       });
+      if (id !== 'screen_quiz') {
+        document.getElementById('practice_info').classList.add('hidden');
+      }
     }
 
     async function loadStats() {
@@ -161,6 +222,7 @@
       const exam = document.getElementById('exam_type').value;
       const subject = document.getElementById('subject').value;
 
+      // Блок 1–5: запускаем последовательность из 5 вопросов
       if (currentTaskNumber === 1 && exam === 'ОГЭ' && subject === 'Математика') {
         const r = await fetch(`/api/exam/practice_block?exam_type=${encodeURIComponent(exam)}&subject=${encodeURIComponent(subject)}`);
         const j = await r.json();
@@ -170,6 +232,8 @@
         showBlockQuestion();
         return;
       }
+
+      document.getElementById('practice_info').classList.add('hidden');
 
       const r = await fetch(
         `/api/exam/question?exam_type=${encodeURIComponent(exam)}&subject=${encodeURIComponent(subject)}&task_number=${currentTaskNumber}`
@@ -196,6 +260,8 @@
     };
 
     function showBlockQuestion() {
+      document.getElementById('practice_info').classList.remove('hidden');
+
       const q = blockQuestions[blockIndex];
       currentQuestionId = q.id;
       document.getElementById('question').innerText = q.question_text;
@@ -211,6 +277,7 @@
       document.getElementById('result').innerText = '';
       document.getElementById('nextBtn').classList.add('hidden');
       showScreen('screen_quiz');
+      document.getElementById('practice_info').classList.remove('hidden');
     }
 
     async function submitBlockAnswer(idx) {
@@ -282,6 +349,8 @@
       if (currentTaskNumber === null) return;
       const exam = document.getElementById('exam_type').value;
       const subject = document.getElementById('subject').value;
+
+      document.getElementById('practice_info').classList.add('hidden');
 
       const r = await fetch(
         `/api/exam/question?exam_type=${encodeURIComponent(exam)}&subject=${encodeURIComponent(subject)}&task_number=${currentTaskNumber}`
