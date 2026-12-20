@@ -1,17 +1,19 @@
 import hashlib
 import hmac
 import json
-from urllib.parse import parse_qsl
 import os
+import random
+from urllib.parse import parse_qsl
 
 import telebot
 from telebot import types
 from flask import Flask, request, send_file, jsonify, has_request_context
 
+from generators import GENERATORS
 from db import (
     get_balance, add_balance, can_claim, set_claim_time,
     count_questions, add_question, get_random_question, get_question_by_id,
-    save_attempt, get_stats
+    save_attempt, get_stats, get_task_numbers, add_generated_question
 )
 
 # ============ НАСТРОЙКИ ============
@@ -20,71 +22,65 @@ BOT_TOKEN = "9240003020:AAFwEiGO2tPo5-Spsa0_GnoS0F5iUnQ5CHo"
 bot = telebot.TeleBot(BOT_TOKEN, threaded=False)
 app = Flask(__name__)
 
-# Render автоматически задаёт эту переменную окружения
+# Render сам задаёт эту переменную окружения
 BASE_URL = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip('/') + "/"
 
 
 # ============ БАЗОВЫЙ URL ============
 def get_base_url():
-    if BASE_URL:
+    if BASE_URL and BASE_URL != "/":
         return BASE_URL
     if has_request_context():
         return request.url_root.rstrip('/') + '/'
     return "https://miniapp3.onrender.com/"
 
 
-# ============ ДЕМО-ВОПРОСЫ ============
+# ============ ДЕМО-ВОПРОСЫ (не-математические) ============
 def seed_questions():
     if count_questions() > 0:
         return
 
-    add_question("ЕГЭ", "Математика", "Найдите значение выражения: 2 + 3 * 4",
-                 ["10", "14", "20", "24"], 1,
-                 "Сначала умножение: 3 * 4 = 12, затем 2 + 12 = 14.")
+    # Русский язык (ЕГЭ)
+    add_question(
+        "ЕГЭ", "Русский язык", 1,
+        "В каком слове ударение падает на второй слог?",
+        ["звонит", "торты", "банты", "шарфы"], 0,
+        "Правильно: звони́т.", source="demo"
+    )
+    add_question(
+        "ЕГЭ", "Русский язык", 1,
+        "Укажите слово с приставкой ПРЕ-",
+        ["прекрасный", "приехать", "пришить", "присесть"], 0,
+        "«Прекрасный» — приставка ПРЕ- в значении «очень».", source="demo"
+    )
+    add_question(
+        "ЕГЭ", "Русский язык", 2,
+        "В каком слове пишется НН?",
+        ["деревянный", "серебряный", "стекляный", "кожаный"], 0,
+        "Деревянный — исключение, пишется НН.", source="demo"
+    )
 
-    add_question("ЕГЭ", "Математика", "Решите уравнение: x + 5 = 12",
-                 ["5", "7", "17", "12"], 1,
-                 "x = 12 - 5 = 7.")
+    # Русский язык (ОГЭ)
+    add_question(
+        "ОГЭ", "Русский язык", 1,
+        "Укажите слово с чередующейся гласной в корне",
+        ["растение", "вода", "лесной", "зима"], 0,
+        "Корень -раст-/-рос- — чередующийся.", source="demo"
+    )
+    add_question(
+        "ОГЭ", "Русский язык", 2,
+        "В каком слове пишется НН?",
+        ["деревянный", "серебряный", "стекляный", "кожаный"], 0,
+        "Деревянный — исключение, пишется НН.", source="demo"
+    )
 
-    add_question("ЕГЭ", "Математика", "Найдите производную функции f(x) = x^2",
-                 ["2x", "x", "2", "x^2"], 0,
-                 "Производная x^2 равна 2x.")
-
-    add_question("ЕГЭ", "Русский язык", "В каком слове ударение падает на второй слог?",
-                 ["звонит", "торты", "банты", "шарфы"], 0,
-                 "Правильно: звони́т.")
-
-    add_question("ЕГЭ", "Русский язык", "Укажите слово с приставкой ПРЕ-",
-                 ["прекрасный", "приехать", "пришить", "присесть"], 0,
-                 "«Прекрасный» — приставка ПРЕ-.")
-
-    add_question("ОГЭ", "Математика", "Решите уравнение: 3x = 15",
-                 ["3", "5", "12", "18"], 1,
-                 "x = 15 / 3 = 5.")
-
-    add_question("ОГЭ", "Математика", "Чему равна площадь квадрата со стороной 6 см?",
-                 ["12 см²", "24 см²", "36 см²", "48 см²"], 2,
-                 "S = a² = 6² = 36 см².")
-
-    add_question("ОГЭ", "Русский язык", "В каком слове пишется НН?",
-                 ["деревянный", "серебряный", "стекляный", "кожаный"], 0,
-                 "Деревянный — исключение, пишется НН.")
-
-    add_question("ОГЭ", "Русский язык", "Укажите слово с чередующейся гласной в корне",
-                 ["растение", "вода", "лесной", "зима"], 0,
-                 "Корень -раст-/-рос- чередующийся.")
-
-    add_question("ВПР", "Математика", "Сколько будет 7 * 8?",
-                 ["54", "56", "64", "48"], 1,
-                 "7 * 8 = 56.")
-
-    add_question("ВПР", "Математика", "Решите: 15 - 8 + 3",
-                 ["8", "10", "12", "9"], 1,
-                 "15 - 8 = 7, 7 + 3 = 10.")
-
-    add_question("ВПР", "Русский язык", "Какая часть речи отвечает на вопросы «какой?», «какая?», «какое?»",
-                 ["Существительное", "Прилагательное", "Глагол", "Наречие"], 1,
-                 "Это имя прилагательное.")
+    # Русский язык (ВПР)
+    add_question(
+        "ВПР", "Русский язык", 1,
+        "Какая часть речи отвечает на вопросы «какой?», «какая?», «какое?»",
+        ["Существительное", "Прилагательное", "Глагол", "Наречие"], 1,
+        "Это имя прилагательное.", source="demo"
+    )
 
 
 seed_questions()
@@ -165,7 +161,7 @@ def set_webhook():
         return f"Webhook set: {url} | result: {res}"
     except Exception as e:
         return f"ERROR: {e}", 500
-    
+
 
 # ============ СТРАНИЦЫ ============
 @app.route('/')
@@ -176,6 +172,18 @@ def index():
 @app.route('/exam')
 def exam_page():
     return send_file('exam.html')
+
+
+# ============ СЛУЖЕБНОЕ ============
+@app.route('/reset_db')
+def reset_db():
+    try:
+        os.remove('data.db')
+        seed_questions()
+        return 'DB удалена. Таблицы пересозданы и засеяны демо-вопросами.'
+    except FileNotFoundError:
+        seed_questions()
+        return 'Файла data.db не было. Таблицы созданы и засеяны.'
 
 
 # ============ API БАЛАНСА ============
@@ -206,14 +214,58 @@ def api_click():
 
 
 # ============ API ТРЕНАЖЁРА ============
+@app.route('/api/exam/task_numbers')
+def api_task_numbers():
+    exam_type = request.args.get('exam_type', 'ЕГЭ')
+    subject = request.args.get('subject', 'Математика')
+
+    numbers = set(get_task_numbers(exam_type, subject) or [])
+    gen = GENERATORS.get((exam_type, subject), {})
+    numbers.update(gen.keys())
+
+    return jsonify(task_numbers=sorted(numbers))
+
+
 @app.route('/api/exam/question')
 def api_exam_question():
     exam_type = request.args.get('exam_type', 'ЕГЭ')
     subject = request.args.get('subject', 'Математика')
-    q = get_random_question(exam_type, subject)
+    task_number = request.args.get('task_number')
+
+    if task_number is not None:
+        try:
+            task_number = int(task_number)
+        except ValueError:
+            task_number = None
+
+    gen = GENERATORS.get((exam_type, subject), {})
+
+    # Если номер не выбран — берём случайный из доступных (генератор + база)
+    if task_number is None:
+        available = set(gen.keys())
+        db_numbers = get_task_numbers(exam_type, subject) or []
+        available.update(db_numbers)
+        if not available:
+            return jsonify(error='no_questions'), 404
+        task_number = random.choice(sorted(available))
+
+    # 1) Если для номера есть генератор — генерируем новый вариант
+    if task_number in gen:
+        task = gen[task_number]()
+        qid = add_generated_question(exam_type, subject, task)
+        return jsonify(
+            id=qid,
+            task_number=task["task_number"],
+            question_text=task["text"],
+            options=task["options"]
+        )
+
+    # 2) Иначе — берём из базы (ФИПИ / демо)
+    q = get_random_question(exam_type, subject, task_number)
     if not q:
         return jsonify(error='no_questions'), 404
-    return jsonify(id=q['id'], question_text=q['question_text'], options=q['options'])
+    return jsonify(id=q['id'], task_number=task_number,
+                   question_text=q['question_text'], options=q['options'])
 
 
 @app.route('/api/exam/answer', methods=['POST'])
