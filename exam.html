@@ -32,7 +32,6 @@
 </head>
 <body>
 
-  <!-- Экран 1: выбор экзамена -->
   <div id="screen_select">
     <h2>📚 Тренажёр ЕГЭ / ОГЭ / ВПР</h2>
     <select id="exam_type">
@@ -47,14 +46,12 @@
     <button id="showTasksBtn">Показать задания</button>
   </div>
 
-  <!-- Экран 2: список заданий -->
   <div id="screen_list" class="hidden">
     <h2 id="list_title">Задания</h2>
     <div id="task_list"></div>
     <button class="back" onclick="showScreen('screen_select')">← Назад</button>
   </div>
 
-  <!-- Экран 3: описание задания -->
   <div id="screen_detail" class="hidden">
     <h2 id="detail_title"></h2>
     <div id="detail_desc" class="desc"></div>
@@ -63,7 +60,6 @@
     <button class="back" onclick="showScreen('screen_list')">← К списку заданий</button>
   </div>
 
-  <!-- Экран 4: решение -->
   <div id="screen_quiz" class="hidden">
     <div id="question" class="question"></div>
     <div id="options"></div>
@@ -82,6 +78,9 @@
 
     let currentQuestionId = null;
     let currentTaskNumber = null;
+    let blockQuestions = [];
+    let blockIndex = 0;
+    let currentTask = null;
 
     function showScreen(id) {
       ['screen_select','screen_list','screen_detail','screen_quiz'].forEach(s => {
@@ -104,7 +103,6 @@
       } catch (e) { console.error(e); }
     }
 
-    // --- Загрузка списка заданий ---
     document.getElementById('showTasksBtn').onclick = async () => {
       const exam = document.getElementById('exam_type').value;
       const subject = document.getElementById('subject').value;
@@ -137,9 +135,6 @@
       showScreen('screen_list');
     };
 
-    // --- Открытие описания задания ---
-    let currentTask = null;
-
     function openDetail(task) {
       currentTask = task;
       document.getElementById('detail_title').innerText =
@@ -160,23 +155,27 @@
       showScreen('screen_detail');
     }
 
-    // --- Решение примера ---
     document.getElementById('solveBtn').onclick = async () => {
       if (!currentTask) return;
       currentTaskNumber = currentTask.number;
-
       const exam = document.getElementById('exam_type').value;
       const subject = document.getElementById('subject').value;
+
+      if (currentTaskNumber === 1 && exam === 'ОГЭ' && subject === 'Математика') {
+        const r = await fetch(`/api/exam/practice_block?exam_type=${encodeURIComponent(exam)}&subject=${encodeURIComponent(subject)}`);
+        const j = await r.json();
+        if (j.error) { tg.showAlert('Блок 1–5 пока недоступен.'); return; }
+        blockQuestions = j.questions;
+        blockIndex = 0;
+        showBlockQuestion();
+        return;
+      }
 
       const r = await fetch(
         `/api/exam/question?exam_type=${encodeURIComponent(exam)}&subject=${encodeURIComponent(subject)}&task_number=${currentTaskNumber}`
       );
       const q = await r.json();
-
-      if (q.error) {
-        tg.showAlert('Не удалось получить задание.');
-        return;
-      }
+      if (q.error) { tg.showAlert('Не удалось получить задание.'); return; }
 
       currentQuestionId = q.id;
       document.getElementById('question').innerText = q.question_text;
@@ -193,9 +192,61 @@
 
       document.getElementById('result').innerText = '';
       document.getElementById('nextBtn').classList.add('hidden');
-
       showScreen('screen_quiz');
     };
+
+    function showBlockQuestion() {
+      const q = blockQuestions[blockIndex];
+      currentQuestionId = q.id;
+      document.getElementById('question').innerText = q.question_text;
+      const opts = document.getElementById('options');
+      opts.innerHTML = '';
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'option';
+        btn.innerText = opt;
+        btn.onclick = () => submitBlockAnswer(idx);
+        opts.appendChild(btn);
+      });
+      document.getElementById('result').innerText = '';
+      document.getElementById('nextBtn').classList.add('hidden');
+      showScreen('screen_quiz');
+    }
+
+    async function submitBlockAnswer(idx) {
+      const q = blockQuestions[blockIndex];
+      const r = await fetch('/api/exam/answer', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({initData, question_id: q.id, answer: idx})
+      });
+      const j = await r.json();
+      if (j.error) { tg.showAlert('Ошибка'); return; }
+
+      const opts = document.getElementById('options').children;
+      for (let i = 0; i < opts.length; i++) {
+        opts[i].disabled = true;
+        if (i === j.correct_index) opts[i].classList.add('correct');
+        else if (i === idx && !j.correct) opts[i].classList.add('wrong');
+      }
+
+      document.getElementById('result').innerText =
+        (j.correct ? '✅ Верно! ' : '❌ Неверно. ') + j.explanation;
+
+      blockIndex++;
+      if (blockIndex < blockQuestions.length) {
+        document.getElementById('nextBtn').innerText = 'Следующий вопрос →';
+        document.getElementById('nextBtn').onclick = showBlockQuestion;
+        document.getElementById('nextBtn').classList.remove('hidden');
+      } else {
+        document.getElementById('nextBtn').innerText = 'Завершить блок';
+        document.getElementById('nextBtn').onclick = () => showScreen('screen_list');
+        document.getElementById('nextBtn').classList.remove('hidden');
+      }
+
+      loadStats();
+      tg.HapticFeedback.notificationOccurred(j.correct ? 'success' : 'error');
+    }
 
     async function submitAnswer(idx) {
       const r = await fetch('/api/exam/answer', {
@@ -220,15 +271,15 @@
       document.getElementById('result').innerText =
         (j.correct ? '✅ Верно! ' : '❌ Неверно. ') + j.explanation;
 
+      document.getElementById('nextBtn').innerText = 'Следующий пример →';
+      document.getElementById('nextBtn').onclick = loadNextExample;
       document.getElementById('nextBtn').classList.remove('hidden');
       loadStats();
       tg.HapticFeedback.notificationOccurred(j.correct ? 'success' : 'error');
     }
 
-    // --- Следующий пример того же номера ---
-    document.getElementById('nextBtn').onclick = async () => {
+    async function loadNextExample() {
       if (currentTaskNumber === null) return;
-      // Переиспользуем логику solveBtn
       const exam = document.getElementById('exam_type').value;
       const subject = document.getElementById('subject').value;
 
@@ -253,7 +304,7 @@
 
       document.getElementById('result').innerText = '';
       document.getElementById('nextBtn').classList.add('hidden');
-    };
+    }
 
     loadStats();
   </script>
