@@ -63,7 +63,6 @@ def validate_init_data(init_data):
 
     token = BOT_TOKEN.strip()
 
-    # Пробуем два варианта: с исключением signature и с его включением в HMAC
     for drop_signature in (True, False):
         data = dict(parse_qsl(init_data, keep_blank_values=True))
         hash_ = data.pop('hash', None)
@@ -99,7 +98,9 @@ def start(message):
         types.InlineKeyboardButton("🚀 Открыть Mini App (баланс)",
                                    web_app=types.WebAppInfo(url=base)),
         types.InlineKeyboardButton("📚 Тренажёр ЕГЭ/ОГЭ/ВПР",
-                                   web_app=types.WebAppInfo(url=base + "exam"))
+                                   web_app=types.WebAppInfo(url=base + "exam")),
+        types.InlineKeyboardButton("♟ 3D Шахматы",
+                                   web_app=types.WebAppInfo(url=base + "chess"))
     )
     bot.send_message(uid, f"Ваш баланс: {bal}$\n\nВыберите действие:", reply_markup=markup)
 
@@ -111,6 +112,15 @@ def exam(message):
     markup.add(types.InlineKeyboardButton("📚 Открыть тренажёр",
                                           web_app=types.WebAppInfo(url=base + "exam")))
     bot.send_message(message.chat.id, "Нажмите кнопку:", reply_markup=markup)
+
+
+@bot.message_handler(commands=['chess'])
+def chess_game(message):
+    base = get_base_url()
+    markup = types.InlineKeyboardMarkup()
+    markup.add(types.InlineKeyboardButton("♟ 3D Шахматы",
+                                          web_app=types.WebAppInfo(url=base + "chess")))
+    bot.send_message(message.chat.id, "Нажмите кнопку, чтобы открыть шахматы:", reply_markup=markup)
 
 
 @bot.message_handler(commands=['balance'])
@@ -149,6 +159,11 @@ def index():
 @app.route('/exam')
 def exam_page():
     return send_file('exam.html')
+
+
+@app.route('/chess')
+def chess_page():
+    return send_file('chess.html')
 
 
 # ============ СЛУЖЕБНОЕ ============
