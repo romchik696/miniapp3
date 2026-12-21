@@ -39,6 +39,25 @@
     background: rgba(0,0,0,0.5); padding: 8px; border-radius: 8px; }
   .loading { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
     font-size: 16px; z-index: 3; display: none; }
+
+  /* Модалка превращения пешки */
+  .promo-modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    display: flex; align-items: center; justify-content: center; z-index: 30;
+  }
+  .promo-modal.hidden { display: none; }
+  .promo-box {
+    background: #2a2a2a; padding: 20px; border-radius: 14px;
+    max-width: 320px; width: 90%; text-align: center;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+  }
+  .promo-title { font-size: 16px; margin-bottom: 14px; }
+  .promo-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .promo-buttons button {
+    padding: 14px 8px; font-size: 16px; border: none; border-radius: 10px;
+    background: #444; color: #fff; cursor: pointer;
+  }
+  .promo-buttons button:active { background: #666; }
 </style>
 </head>
 <body>
@@ -81,6 +100,19 @@
 <button id="newGameBtn">Новая игра</button>
 <div id="status"></div>
 <div class="loading" id="loading">Бот думает...</div>
+
+<!-- Модалка выбора фигуры при превращении -->
+<div id="promoModal" class="promo-modal hidden">
+  <div class="promo-box">
+    <div class="promo-title">Выберите фигуру для превращения</div>
+    <div class="promo-buttons">
+      <button data-piece="q">♕ Ферзь</button>
+      <button data-piece="r">♖ Ладья</button>
+      <button data-piece="b">♗ Слон</button>
+      <button data-piece="n">♘ Конь</button>
+    </div>
+  </div>
+</div>
 
 <script>
 // ========== CHESS AI ==========
@@ -171,6 +203,8 @@ let chess, playerColor, botColor, difficulty;
 let isPlayerTurn = false;
 let selectedSquare = null, legalMoves = [];
 let lastMove = null;
+let pendingPromo = null;
+let isPromoOpen = false;
 
 const SQ = 1;
 
@@ -403,6 +437,7 @@ const raycaster = new THREE.Raycaster();
 const pointerVec = new THREE.Vector2();
 
 function onPointerDown(e) {
+  if (isPromoOpen) return;
   if (!chess || !isPlayerTurn || chess.game_over()) return;
 
   pointerVec.x = (e.clientX / window.innerWidth) * 2 - 1;
@@ -430,24 +465,15 @@ function handleSquareTap(square) {
   const piece = chess.get(square);
 
   if (selectedSquare && legalMoves.includes(square)) {
-    const move = { from: selectedSquare, to: square };
     const v = chess.moves({ square: selectedSquare, verbose: true }).find(m => m.to === square);
-    if (v && v.promotion) move.promotion = 'q';
-    chess.move(move);
-    selectedSquare = null;
-    legalMoves = [];
-    lastMove = move;
-    placePieces();
-    clearHighlights();
-    updateStatus();
-    if (chess.game_over()) {
-      endGame();
-    } else {
-      isPlayerTurn = false;
-      updateHudTurn(false);
-      document.getElementById('loading').style.display = 'block';
-      setTimeout(botMove, 200);
+
+    if (v && v.promotion) {
+      // Пешка на последней горизонтали — открываем выбор фигуры
+      openPromotionModal(selectedSquare, square);
+      return;
     }
+
+    performMove(selectedSquare, square);
     return;
   }
 
@@ -466,6 +492,50 @@ function handleSquareTap(square) {
     clearHighlights();
   }
 }
+
+function performMove(from, to, promotion) {
+  const move = { from, to };
+  if (promotion) move.promotion = promotion;
+  chess.move(move);
+
+  selectedSquare = null;
+  legalMoves = [];
+  lastMove = move;
+  placePieces();
+  clearHighlights();
+  updateStatus();
+
+  if (chess.game_over()) {
+    endGame();
+  } else {
+    isPlayerTurn = false;
+    updateHudTurn(false);
+    document.getElementById('loading').style.display = 'block';
+    setTimeout(botMove, 200);
+  }
+}
+
+function openPromotionModal(from, to) {
+  pendingPromo = { from, to };
+  isPromoOpen = true;
+  document.getElementById('promoModal').classList.remove('hidden');
+}
+
+function closePromotionModal() {
+  pendingPromo = null;
+  isPromoOpen = false;
+  document.getElementById('promoModal').classList.add('hidden');
+}
+
+document.querySelectorAll('#promoModal button[data-piece]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!pendingPromo) return;
+    const piece = btn.getAttribute('data-piece');
+    const { from, to } = pendingPromo;
+    closePromotionModal();
+    performMove(from, to, piece);
+  });
+});
 
 function botMove() {
   document.getElementById('loading').style.display = 'none';
@@ -575,6 +645,7 @@ document.getElementById('startBtn').onclick = () => {
 };
 
 document.getElementById('newGameBtn').onclick = () => {
+  closePromotionModal();
   document.getElementById('menu').style.display = 'flex';
   document.getElementById('hud').style.display = 'none';
   document.getElementById('newGameBtn').style.display = 'none';
