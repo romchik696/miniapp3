@@ -29,9 +29,16 @@ def get_conn():
         is_correct INTEGER,
         created_at INTEGER
     )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS game_wallet (
+        user_id INTEGER PRIMARY KEY,
+        coins INTEGER DEFAULT 0,
+        total_earned INTEGER DEFAULT 0,
+        last_daily INTEGER DEFAULT 0
+    )""")
     return conn
 
 
+# ---------- Баланс ----------
 def get_balance(user_id):
     conn = get_conn()
     conn.execute("INSERT OR IGNORE INTO users (user_id) VALUES (?)", (user_id,))
@@ -67,6 +74,7 @@ def set_claim_time(user_id):
     conn.close()
 
 
+# ---------- Вопросы ----------
 def add_question(exam_type, subject, task_number, question_text, options, correct, explanation, source="demo"):
     conn = get_conn()
     conn.execute(
@@ -164,3 +172,56 @@ def get_stats(user_id):
     correct = conn.execute("SELECT COUNT(*) FROM attempts WHERE user_id=? AND is_correct=1", (user_id,)).fetchone()[0]
     conn.close()
     return {"total": total, "correct": correct}
+
+
+# ---------- Игровой кошелёк ----------
+def get_coins(user_id):
+    conn = get_conn()
+    conn.execute("INSERT OR IGNORE INTO game_wallet (user_id) VALUES (?)", (user_id,))
+    conn.commit()
+    coins = conn.execute("SELECT coins FROM game_wallet WHERE user_id=?", (user_id,)).fetchone()[0]
+    conn.close()
+    return coins
+
+
+def add_coins(user_id, amount):
+    conn = get_conn()
+    conn.execute("INSERT OR IGNORE INTO game_wallet (user_id) VALUES (?)", (user_id,))
+    conn.execute(
+        "UPDATE game_wallet SET coins = coins + ?, total_earned = total_earned + ? WHERE user_id=?",
+        (amount, amount, user_id)
+    )
+    conn.commit()
+    coins = conn.execute("SELECT coins FROM game_wallet WHERE user_id=?", (user_id,)).fetchone()[0]
+    conn.close()
+    return coins
+
+
+def spend_coins(user_id, amount):
+    conn = get_conn()
+    conn.execute("INSERT OR IGNORE INTO game_wallet (user_id) VALUES (?)", (user_id,))
+    cur = conn.execute("SELECT coins FROM game_wallet WHERE user_id=?", (user_id,)).fetchone()[0]
+    if cur < amount:
+        conn.close()
+        return None
+    conn.execute("UPDATE game_wallet SET coins = coins - ? WHERE user_id=?", (amount, user_id))
+    conn.commit()
+    coins = conn.execute("SELECT coins FROM game_wallet WHERE user_id=?", (user_id,)).fetchone()[0]
+    conn.close()
+    return coins
+
+
+def can_daily_bonus(user_id):
+    conn = get_conn()
+    conn.execute("INSERT OR IGNORE INTO game_wallet (user_id) VALUES (?)", (user_id,))
+    conn.commit()
+    last = conn.execute("SELECT last_daily FROM game_wallet WHERE user_id=?", (user_id,)).fetchone()[0]
+    conn.close()
+    return time.time() - last >= 86400
+
+
+def set_daily_bonus(user_id):
+    conn = get_conn()
+    conn.execute("UPDATE game_wallet SET last_daily = ? WHERE user_id=?", (int(time.time()), user_id))
+    conn.commit()
+    conn.close()
