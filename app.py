@@ -14,11 +14,12 @@ from task_info import TASK_INFO
 from db import (
     get_balance, add_balance, can_claim, set_claim_time,
     count_questions, add_question, get_random_question, get_question_by_id,
-    save_attempt, get_stats, get_task_numbers, add_generated_question
+    save_attempt, get_stats, get_task_numbers, add_generated_question,
+    get_coins, add_coins, spend_coins, can_daily_bonus, set_daily_bonus
 )
 
 # ============ НАСТРОЙКИ ============
-BOT_TOKEN = "9240003020:AAFwEiGO2tPo5-Spsa0_GnoS0F5iUnQ5CHo"
+BOT_TOKEN = "ВСТАВЬТЕ_СЮДА_АКТУАЛЬНЫЙ_ТОКЕН"
 
 bot = telebot.TeleBot(BOT_TOKEN, threaded=False)
 app = Flask(__name__)
@@ -99,8 +100,10 @@ def start(message):
                                    web_app=types.WebAppInfo(url=base)),
         types.InlineKeyboardButton("📚 Тренажёр ЕГЭ/ОГЭ/ВПР",
                                    web_app=types.WebAppInfo(url=base + "exam")),
-        types.InlineKeyboardButton("♟ 3D Шахматы",
-                                   web_app=types.WebAppInfo(url=base + "chess"))
+        types.InlineKeyboardButton("♟ Шахматы (2D)",
+                                   web_app=types.WebAppInfo(url=base + "chess")),
+        types.InlineKeyboardButton("🎮 Игры (2048, Змейка, Сапёр, Тетрис, Слова)",
+                                   web_app=types.WebAppInfo(url=base + "games"))
     )
     bot.send_message(uid, f"Ваш баланс: {bal}$\n\nВыберите действие:", reply_markup=markup)
 
@@ -118,9 +121,18 @@ def exam(message):
 def chess_game(message):
     base = get_base_url()
     markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton("♟ 3D Шахматы",
+    markup.add(types.InlineKeyboardButton("♟ Шахматы (2D)",
                                           web_app=types.WebAppInfo(url=base + "chess")))
     bot.send_message(message.chat.id, "Нажмите кнопку, чтобы открыть шахматы:", reply_markup=markup)
+
+
+@bot.message_handler(commands=['games'])
+def games_hub(message):
+    base = get_base_url()
+    markup = types.InlineKeyboardMarkup()
+    markup.add(types.InlineKeyboardButton("🎮 Открыть игровой хаб",
+                                          web_app=types.WebAppInfo(url=base + "games")))
+    bot.send_message(message.chat.id, "Нажмите кнопку, чтобы открыть игры:", reply_markup=markup)
 
 
 @bot.message_handler(commands=['balance'])
@@ -164,6 +176,11 @@ def exam_page():
 @app.route('/chess')
 def chess_page():
     return send_file('chess.html')
+
+
+@app.route('/games')
+def games_page():
+    return send_file('games.html')
 
 
 # ============ СЛУЖЕБНОЕ ============
@@ -308,6 +325,85 @@ def api_exam_stats():
     if not uid:
         return jsonify(error='bad initData'), 403
     return jsonify(get_stats(uid))
+
+
+# ============ API ИГРОВОГО ХАБА ============
+@app.route('/api/game/me', methods=['POST'])
+def api_game_me():
+    uid = validate_init_data((request.json or {}).get('initData'))
+    if not uid:
+        return jsonify(error='bad initData'), 403
+    return jsonify(
+        coins=get_coins(uid),
+        balance=get_balance(uid),
+        can_daily=can_daily_bonus(uid)
+    )
+
+
+@app.route('/api/game/reward', methods=['POST'])
+def api_game_reward():
+    data = request.json or {}
+    uid = validate_init_data(data.get('initData'))
+    if not uid:
+        return jsonify(error='bad initData'), 403
+
+    try:
+        amount = int(data.get('amount', 10))
+    except (ValueError, TypeError):
+        return jsonify(error='bad_amount'), 400
+
+    if amount < 1 or amount > 200:
+        return jsonify(error='bad_amount'), 400
+
+    coins = add_coins(uid, amount)
+    return jsonify(coins=coins, added=amount)
+
+
+@app.route('/api/game/daily', methods=['POST'])
+def api_game_daily():
+    uid = validate_init_data((request.json or {}).get('initData'))
+    if not uid:
+        return jsonify(error='bad initData'), 403
+    if not can_daily_bonus(uid):
+        return jsonify(error='already_claimed'), 400
+    set_daily_bonus(uid)
+    coins = add_coins(uid, 100)
+    try:
+        bot.send_message(uid, "🎁 Ежедневный бонус: +100 монет!")
+    except Exception:
+        pass
+    return jsonify(coins=coins, added=100)
+
+
+@app.route('/api/game/exchange', methods=['POST'])
+def api_game_exchange():
+    data = request.json or {}
+    uid = validate_init_data(data.get('initData'))
+    if not uid:
+        return jsonify(error='bad initData'), 403
+
+    try:
+        coins_to_spend = int(data.get('coins', 0))
+    except (ValueError, TypeError):
+        return jsonify(error='bad_amount'), 400
+
+    if coins_to_spend < 10:
+        return jsonify(error='min_10'), 400
+
+    left = spend_coins(uid, coins_to_spend)
+    if left is None:
+        return jsonify(error='not_enough'), 400
+
+    # 1 монета = 20$
+    money = coins_to_spend * 20
+    bal = add_balance(uid, money)
+
+    try:
+        bot.send_message(uid, f"💱 Обмен: {coins_to_spend} монет → {money}$\nБаланс: {bal}$")
+    except Exception:
+        pass
+
+    return jsonify(coins=left, balance=bal, added_money=money)
 
 
 if __name__ == '__main__':
