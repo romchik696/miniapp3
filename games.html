@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: -apple-system, "SF Pro Text", Roboto, sans-serif;
+    background: #0e0e12; color: #fff;
+    user-select: none; -webkit-user-select: none;
+  }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+
+  /* ===== Общий заголовок ===== */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; background: linear-gradient(135deg, #1e1b2e, #2a2140);
+    border-bottom: 1px solid #3a2f55; flex-shrink: 0;
+  }
+  .topbar .title { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
+  .topbar .coins {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(255,200,60,0.15); padding: 6px 12px;
+    border-radius: 20px; font-weight: 700; color: #ffd54f;
+    font-size: 14px; border: 1px solid rgba(255,200,60,0.3);
+  }
+  .back-btn {
+    background: rgba(255,255,255,0.08); border: none; color: #fff;
+    padding: 6px 12px; border-radius: 8px; font-size: 14px; cursor: pointer;
+  }
+
+  /* ===== Меню игр ===== */
+  #menu {
+    flex: 1; overflow-y: auto; padding: 16px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .balance-card {
+    background: linear-gradient(135deg, #2a1f4a, #1a1530);
+    border-radius: 16px; padding: 16px; border: 1px solid #3a2f55;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .balance-card .label { font-size: 12px; opacity: 0.7; }
+  .balance-card .value { font-size: 26px; font-weight: 800; color: #ffd54f; }
+  .balance-card .money { font-size: 14px; color: #4caf50; font-weight: 600; }
+
+  .daily-btn {
+    background: linear-gradient(135deg, #ff9800, #f57c00);
+    border: none; color: #fff; padding: 14px; border-radius: 12px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(255,152,0,0.3);
+  }
+  .daily-btn:disabled { opacity: 0.4; box-shadow: none; }
+
+  .exchange-card {
+    background: #1a1530; border-radius: 16px; padding: 14px;
+    border: 1px solid #3a2f55;
+  }
+  .exchange-card h3 { margin: 0 0 10px; font-size: 14px; opacity: 0.8; font-weight: 600; }
+  .exchange-row { display: flex; gap: 8px; }
+  .exchange-row input {
+    flex: 1; background: #2a2140; border: 1px solid #3a2f55;
+    color: #fff; padding: 12px; border-radius: 10px; font-size: 15px;
+    outline: none; min-width: 0;
+  }
+  .exchange-row button {
+    background: #4caf50; border: none; color: #fff; padding: 12px 18px;
+    border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+
+  .games-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  }
+  .game-card {
+    background: linear-gradient(135deg, #1e1b2e, #2a2140);
+    border: 1px solid #3a2f55; border-radius: 16px;
+    padding: 18px 14px; text-align: center; cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .game-card:active { transform: scale(0.96); }
+  .game-card .emoji { font-size: 38px; margin-bottom: 8px; }
+  .game-card .name { font-size: 15px; font-weight: 700; }
+  .game-card .desc { font-size: 11px; opacity: 0.65; margin-top: 4px; }
+
+  /* ===== Игровой экран ===== */
+  #gameArea {
+    flex: 1; display: none; flex-direction: column;
+    align-items: center; justify-content: center; padding: 12px;
+    position: relative;
+  }
+  .game-hud {
+    position: absolute; top: 10px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: center;
+    z-index: 5; pointer-events: none;
+  }
+  .game-hud .score {
+    background: rgba(0,0,0,0.6); padding: 6px 12px; border-radius: 10px;
+    font-size: 13px; font-weight: 700;
+  }
+
+  /* 2048 */
+  #g2048-board {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: 8px; padding: 8px; background: #2a2140;
+    border-radius: 12px; touch-action: none;
+  }
+  .tile {
+    width: 68px; height: 68px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 24px; color: #776e65;
+    transition: transform 0.1s, background 0.15s;
+  }
+  .tile.empty { background: rgba(255,255,255,0.05); }
+  .tile.v2    { background: #eee4da; }
+  .tile.v4    { background: #ede0c8; }
+  .tile.v8    { background: #f2b179; color: #fff; }
+  .tile.v16   { background: #f59563; color: #fff; }
+  .tile.v32   { background: #f67c5f; color: #fff; }
+  .tile.v64   { background: #f65e3b; color: #fff; }
+  .tile.v128  { background: #edcf72; color: #fff; font-size: 20px; }
+  .tile.v256  { background: #edcc61; color: #fff; font-size: 20px; }
+  .tile.v512  { background: #edc850; color: #fff; font-size: 20px; }
+  .tile.v1024 { background: #edc53f; color: #fff; font-size: 16px; }
+  .tile.v2048 { background: #edc22e; color: #fff; font-size: 16px; }
+
+  /* Сапёр */
+  #saper-board {
+    display: grid; gap: 2px; background: #2a2140; padding: 6px;
+    border-radius: 10px;
+  }
+  .s-cell {
+    width: 32px; height: 32px; background: #4a3f6a;
+    border-radius: 4px; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 15px; cursor: pointer;
+  }
+  .s-cell.open { background: #1a1530; color: #fff; }
+  .s-cell.mine { background: #c62828; }
+  .s-cell.flag { background: #ff9800; color: #000; }
+  .s-cell.n1 { color: #42a5f5; }
+  .s-cell.n2 { color: #66bb6a; }
+  .s-cell.n3 { color: #ef5350; }
+  .s-cell.n4 { color: #ab47bc; }
+
+  /* Canvas games */
+  #snake-canvas, #tetris-canvas {
+    background: #1a1530; border-radius: 12px;
+    box-shadow: 0 0 0 2px #3a2f55;
+    touch-action: none; display: block;
+  }
+
+  /* Слова */
+  #words-area {
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    padding: 16px; width: 100%;
+  }
+  .words-title { font-size: 15px; opacity: 0.85; text-align: center; }
+  .letters-row { display: flex; gap: 8px; }
+  .letter-btn {
+    width: 46px; height: 46px; background: #2a2140;
+    border: 2px solid #5a4b8a; border-radius: 10px;
+    color: #fff; font-size: 20px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .letter-btn.used { opacity: 0.3; }
+  .words-input {
+    background: #2a2140; border: 1px solid #3a2f55; color: #fff;
+    padding: 12px 16px; border-radius: 10px; font-size: 16px;
+    text-align: center; letter-spacing: 2px; outline: none;
+    min-width: 200px;
+  }
+  .words-actions { display: flex; gap: 10px; }
+  .words-actions button {
+    background: #4caf50; border: none; color: #fff;
+    padding: 12px 22px; border-radius: 10px; font-size: 14px; font-weight: 700;
+    cursor: pointer;
+  }
+  .words-list {
+    display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+    max-height: 120px; overflow-y: auto; padding: 8px;
+    background: #1a1530; border-radius: 10px; min-width: 80%; max-width: 95%;
+    min-height: 40px;
+  }
+  .word-chip {
+    background: #4caf50; color: #fff; padding: 4px 10px;
+    border-radius: 14px; font-size: 13px; font-weight: 600;
+  }
+
+  /* Кнопки управления */
+  .controls {
+    display: flex; gap: 10px; margin-top: 12px; justify-content: center;
+  }
+  .ctrl-btn {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    color: #fff; min-width: 52px; height: 52px; border-radius: 14px;
+    font-size: 22px; cursor: pointer; padding: 0 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ctrl-btn:active { background: rgba(255,255,255,0.2); }
+  .ctrl-btn.wide { min-width: 140px; font-size: 14px; font-weight: 700; }
+
+  .ad-btn {
+    background: linear-gradient(135deg, #ff5722, #e64a19);
+    border: none; color: #fff; padding: 12px 20px;
+    border-radius: 12px; font-size: 14px; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+    box-shadow: 0 4px 12px rgba(255,87,34,0.3);
+  }
+
+  /* Модалки */
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; padding: 20px;
+  }
+  .modal.hidden { display: none; }
+  .modal-box {
+    background: #1e1b2e; border: 1px solid #3a2f55;
+    border-radius: 16px; padding: 24px; text-align: center;
+    max-width: 320px; width: 100%;
+  }
+  .modal-box h2 { margin: 0 0 12px; font-size: 18px; }
+  .modal-box .ad-placeholder {
+    background: linear-gradient(135deg, #2a1f4a, #1a1530);
+    height: 180px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 14px 0; font-size: 40px; color: #7c4dff;
+    border: 2px dashed #5a4b8a;
+  }
+  .ad-timer { font-size: 14px; opacity: 0.8; margin-top: 8px; }
+
+  /* Тост */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.9); color: #fff; padding: 12px 20px;
+    border-radius: 10px; font-size: 14px; z-index: 200;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    max-width: 90%; text-align: center;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <button class="back-btn" id="backBtn" style="display:none;" onclick="goMenu()">← Назад</button>
+    <div class="title" id="topTitle">🎮 Игровой хаб</div>
+    <div class="coins">🪙 <span id="coinsCount">0</span></div>
+  </div>
+
+  <!-- Меню -->
+  <div id="menu">
+    <div class="balance-card">
+      <div>
+        <div class="label">Ваши монеты</div>
+        <div class="value"><span id="menuCoins">0</span> 🪙</div>
+      </div>
+      <div style="text-align:right">
+        <div class="label">Баланс в боте</div>
+        <div class="money">$<span id="menuBalance">0</span></div>
+      </div>
+    </div>
+
+    <button class="daily-btn" id="dailyBtn" onclick="claimDaily()">
+      🎁 Ежедневный бонус: +100 монет
+    </button>
+
+    <div class="exchange-card">
+      <h3>💱 Обменять монеты на $ (1 монета = 20$)</h3>
+      <div class="exchange-row">
+        <input type="number" id="exchangeInput" placeholder="Кол-во монет (от 10)" min="10">
+        <button onclick="exchangeCoins()">Обменять</button>
+      </div>
+    </div>
+
+    <div class="games-grid">
+      <div class="game-card" onclick="openGame('2048')">
+        <div class="emoji">🔢</div>
+        <div class="name">2048</div>
+        <div class="desc">Свайпы, рекорды</div>
+      </div>
+      <div class="game-card" onclick="openGame('snake')">
+        <div class="emoji">🐍</div>
+        <div class="name">Змейка</div>
+        <div class="desc">Классика</div>
+      </div>
+      <div class="game-card" onclick="openGame('saper')">
+        <div class="emoji">💣</div>
+        <div class="name">Сапёр</div>
+        <div class="desc">8×8, 10 мин</div>
+      </div>
+      <div class="game-card" onclick="openGame('tetris')">
+        <div class="emoji">🧱</div>
+        <div class="name">Тетрис</div>
+        <div class="desc">Линии и скорости</div>
+      </div>
+      <div class="game-card" onclick="openGame('words')" style="grid-column: span 2;">
+        <div class="emoji">📝</div>
+        <div class="name">Слова из слова</div>
+        <div class="desc">Составь как можно больше слов</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Игровая зона -->
+  <div id="gameArea">
+    <div class="game-hud">
+      <div class="score" id="gameScore">Счёт: 0</div>
+      <div class="score" id="gameBest">Рекорд: 0</div>
+    </div>
+    <div id="gameContent"></div>
+  </div>
+</div>
+
+<!-- Модалка рекламы -->
+<div class="modal hidden" id="adModal">
+  <div class="modal-box">
+    <h2 id="adTitle">Реклама</h2>
+    <div class="ad-placeholder">📺</div>
+    <div class="ad-timer" id="adTimer">Подождите 5 секунд...</div>
+    <div style="margin-top:12px;">
+      <button class="back-btn" onclick="closeAd()">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// Telegram init
+try {
+  if (window.Telegram && Telegram.WebApp) {
+    Telegram.WebApp.ready();
+    Telegram.WebApp.expand();
+  }
+} catch (e) {}
+
+const initData = (window.Telegram && Telegram.WebApp) ? Telegram.WebApp.initData : '';
+
+// ========== API ==========
+async function api(path, body) {
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ initData, ...body })
+  });
+  return r.json();
+}
+
+let state = { coins: 0, balance: 0, canDaily: false };
+
+async function refreshState() {
+  try {
+    const j = await api('/api/game/me', {});
+    if (j.error) { return; }
+    state.coins = j.coins;
+    state.balance = j.balance;
+    state.canDaily = j.can_daily;
+    updateCoinViews();
+  } catch (e) { console.error(e); }
+}
+
+function updateCoinViews() {
+  document.getElementById('coinsCount').innerText = state.coins;
+  document.getElementById('menuCoins').innerText = state.coins;
+  document.getElementById('menuBalance').innerText = state.balance;
+  const dailyBtn = document.getElementById('dailyBtn');
+  if (state.canDaily) {
+    dailyBtn.disabled = false;
+    dailyBtn.innerText = '🎁 Ежедневный бонус: +100 монет';
+  } else {
+    dailyBtn.disabled = true;
+    dailyBtn.innerText = '🎁 Бонус получен. Возвращайтесь завтра';
+  }
+}
+
+function toast(text) {
+  const el = document.getElementById('toast');
+  el.innerText = text;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ========== Ежедневный бонус и обмен ==========
+async function claimDaily() {
+  const j = await api('/api/game/daily', {});
+  if (j.error === 'already_claimed') { toast('Бонус уже получен сегодня'); return; }
+  if (j.error) { toast('Ошибка'); return; }
+  state.coins = j.coins;
+  state.canDaily = false;
+  updateCoinViews();
+  toast('🎁 +100 монет!');
+}
+
+async function exchangeCoins() {
+  const input = document.getElementById('exchangeInput');
+  const n = parseInt(input.value);
+  if (!n || n < 10) { toast('Минимум 10 монет'); return; }
+  if (n > state.coins) { toast('Недостаточно монет'); return; }
+
+  const j = await api('/api/game/exchange', { coins: n });
+  if (j.error === 'min_10') { toast('Минимум 10 монет'); return; }
+  if (j.error === 'not_enough') { toast('Недостаточно монет'); return; }
+  if (j.error) { toast('Ошибка'); return; }
+
+  state.coins = j.coins;
+  state.balance = j.balance;
+  updateCoinViews();
+  input.value = '';
+  toast(`💱 ${n} монет → ${j.added_money}$`);
+}
+
+// ========== Rewarded-реклама (заглушка) ==========
+let adTimerId = null;
+
+function showAdRewarded(rewardCoins, title) {
+  return new Promise((resolve) => {
+    document.getElementById('adTitle').innerText = title || 'Реклама';
+    document.getElementById('adModal').classList.remove('hidden');
+    let left = 5;
+    document.getElementById('adTimer').innerText = `Подождите ${left} сек...`;
+    adTimerId = setInterval(() => {
+      left--;
+      if (left <= 0) {
+        clearInterval(adTimerId);
+        document.getElementById('adTimer').innerText = 'Загрузка награды...';
+        api('/api/game/reward', { amount: rewardCoins }).then((j) => {
+          if (j.coins !== undefined) {
+            state.coins = j.coins;
+            updateCoinViews();
+          }
+          document.getElementById('adModal').classList.add('hidden');
+          toast(`🎉 +${rewardCoins} монет за рекламу!`);
+          resolve(true);
+        }).catch(() => {
+          document.getElementById('adModal').classList.add('hidden');
+          resolve(false);
+        });
+      } else {
+        document.getElementById('adTimer').innerText = `Подождите ${left} сек...`;
+      }
+    }, 1000);
+  });
+}
+
+function closeAd() {
+  if (adTimerId) clearInterval(adTimerId);
+  document.getElementById('adModal').classList.add('hidden');
+}
+
+// ========== Навигация ==========
+let gameCleanup = null;
+
+function goMenu() {
+  if (gameCleanup) { gameCleanup(); gameCleanup = null; }
+  document.getElementById('menu').style.display = 'flex';
+  document.getElementById('gameArea').style.display = 'none';
+  document.getElementById('backBtn').style.display = 'none';
+  document.getElementById('topTitle').innerText = '🎮 Игровой хаб';
+  document.getElementById('gameContent').innerHTML = '';
+  refreshState();
+}
+
+function openGame(name) {
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('gameArea').style.display = 'flex';
+  document.getElementById('backBtn').style.display = 'block';
+  const titles = {
+    '2048': '🔢 2048',
+    'snake': '🐍 Змейка',
+    'saper': '💣 Сапёр',
+    'tetris': '🧱 Тетрис',
+    'words': '📝 Слова из слова'
+  };
+  document.getElementById('topTitle').innerText = titles[name] || 'Игра';
+
+  const content = document.getElementById('gameContent');
+  content.innerHTML = '';
+
+  if (name === '2048') start2048(content);
+  else if (name === 'snake') startSnake(content);
+  else if (name === 'saper') startSaper(content);
+  else if (name === 'tetris') startTetris(content);
+  else if (name === 'words') startWords(content);
+}
+
+function setScore(s) { document.getElementById('gameScore').innerText = 'Счёт: ' + s; }
+function setBest(s) { document.getElementById('gameBest').innerText = 'Рекорд: ' + s; }
+
+// ==========================================================
+// 2048
+// ==========================================================
+function start2048(container) {
+  let grid = Array(4).fill(0).map(() => Array(4).fill(0));
+  let score = 0;
+  let best = parseInt(localStorage.getItem('best2048') || '0');
+  let busy = false;
+  let gameOver = false;
+
+  setScore(0);
+  setBest(best);
+
+  container.innerHTML = `
+    <div id="g2048-board"></div>
+    <div class="controls">
+      <button class="ctrl-btn" onclick="g2048_move('left')">←</button>
+      <button class="ctrl-btn" onclick="g2048_move('up')">↑</button>
+      <button class="ctrl-btn" onclick="g2048_move('down')">↓</button>
+      <button class="ctrl-btn" onclick="g2048_move('right')">→</button>
+    </div>
+    <div style="margin-top:12px;">
+      <button class="ad-btn" onclick="g2048_adReward()">📺 +50 монет за рекламу</button>
+    </div>
+  `;
+
+  const board = document.getElementById('g2048-board');
+
+  function addRandom() {
+    const empty = [];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (grid[r][c] === 0) empty.push([r, c]);
+    if (!empty.length) return false;
+    const [r, c] = empty[Math.floor(Math.random() * empty.length)];
+    grid[r][c] = Math.random() < 0.9 ? 2 : 4;
+    return true;
+  }
+
+  function render() {
+    board.innerHTML = '';
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const v = grid[r][c];
+        const d = document.createElement('div');
+        d.className = 'tile ' + (v ? 'v' + Math.min(v, 2048) : 'empty');
+        d.innerText = v || '';
+        board.appendChild(d);
+      }
+    }
+  }
+
+  function slide(row) {
+    const arr = row.filter(v => v);
+    const merged = [];
+    let gained = 0;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] === arr[i + 1]) {
+        const val = arr[i] * 2;
+        merged.push(val);
+        gained += val;
+        i++;
+      } else {
+        merged.push(arr[i]);
+      }
+    }
+    while (merged.length < 4) merged.push(0);
+    return { row: merged, gained };
+  }
+
+  function rotate(g) {
+    const ng = Array(4).fill(0).map(() => Array(4).fill(0));
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) ng[c][3 - r] = g[r][c];
+    return ng;
+  }
+
+  function move(dir) {
+    if (busy || gameOver) return;
+    busy = true;
+    let g = grid.map(row => [...row]);
+    let gained = 0;
+    const turns = { left: 0, up: 1, right: 2, down: 3 }[dir];
+    for (let t = 0; t < turns; t++) g = rotate(g);
+    for (let r = 0; r < 4; r++) {
+      const { row, gained: gg } = slide(g[r]);
+      g[r] = row;
+      gained += gg;
+    }
+    for (let t = 0; t < (4 - turns) % 4; t++) g = rotate(g);
+
+    let moved = false;
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (g[r][c] !== grid[r][c]) moved = true;
+
+    if (moved) {
+      grid = g;
+      score += gained;
+      setScore(score);
+      if (score > best) { best = score; localStorage.setItem('best2048', best); setBest(best); }
+      addRandom();
+      render();
+      if (!canMove()) {
+        gameOver = true;
+        setTimeout(() => {
+          toast('Игра окончена! Счёт: ' + score);
+          if (score >= 100) {
+            const bonus = Math.min(Math.floor(score / 10), 200);
+            api('/api/game/reward', { amount: bonus }).then(j => {
+              if (j.coins !== undefined) {
+                state.coins = j.coins;
+                updateCoinViews();
+                toast(`🪙 +${bonus} монет за игру!`);
+              }
+            });
+          }
+        }, 300);
+      }
+    }
+    busy = false;
+  }
+
+  function canMove() {
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      if (grid[r][c] === 0) return true;
+      if (r < 3 && grid[r][c] === grid[r + 1][c]) return true;
+      if (c < 3 && grid[r][c] === grid[r][c + 1]) return true;
+    }
+    return false;
+  }
+
+  // Свайпы
+  let sx = 0, sy = 0;
+  board.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
+  board.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+    if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
+    else move(dy > 0 ? 'down' : 'up');
+  }, {passive: true});
+
+  window.g2048_move = move;
+  window.g2048_adReward = async () => {
+    await showAdRewarded(50, 'Смотреть рекламу — +50 монет');
+  };
+
+  addRandom(); addRandom();
+  render();
+
+  gameCleanup = () => {
+    delete window.g2048_move;
+    delete window.g2048_adReward;
+  };
+}
+
+// ==========================================================
+// ЗМЕЙКА
+// ==========================================================
+function startSnake(container) {
+  const size = 20;
+  const cell = 16;
+  const canvasSize = size * cell;
+  let snake = [{x: 10, y: 10}];
+  let dir = {x: 1, y: 0};
+  let food = {x: 15, y: 10};
+  let score = 0;
+  let best = parseInt(localStorage.getItem('bestSnake') || '0');
+  let speed = 150;
+  let running = true;
+  let timer = null;
+  let rewarded = false;
+
+  setScore(0);
+  setBest(best);
+
+  container.innerHTML = `
+    <canvas id="snake-canvas" width="${canvasSize}" height="${canvasSize}"></canvas>
+    <div class="controls">
+      <button class="ctrl-btn" onclick="snake_setDir(-1,0)">←</button>
+      <button class="ctrl-btn" onclick="snake_setDir(0,-1)">↑</button>
+      <button class="ctrl-btn" onclick="snake_setDir(0,1)">↓</button>
+      <button class="ctrl-btn" onclick="snake_setDir(1,0)">→</button>
+    </div>
+    <div style="margin-top:12px;">
+      <button class="ad-btn" onclick="snake_adReward()">📺 +50 монет за рекламу</button>
+    </div>
+  `;
+
+  const canvas = document.getElementById('snake-canvas');
+  const ctx = canvas.getContext('2d');
+
+  function spawnFood() {
+    while (true) {
+      const x = Math.floor(Math.random() * size);
+      const y = Math.floor(Math.random() * size);
+      if (!snake.find(s => s.x === x && s.y === y)) { food = {x, y}; return; }
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#1a1530';
+    ctx.fillRect(0, 0, canvasSize, canvasSize);
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    for (let i = 0; i <= size; i++) {
+      ctx.beginPath(); ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, canvasSize); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * cell); ctx.lineTo(canvasSize, i * cell); ctx.stroke();
+    }
+
+    ctx.fillStyle = '#ff5252';
+    ctx.beginPath();
+    ctx.arc(food.x * cell + cell / 2, food.y * cell + cell / 2, cell / 2 - 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    snake.forEach((s, i) => {
+      ctx.fillStyle = i === 0 ? '#7c4dff' : '#5e35b1';
+      const pad = 2;
+      ctx.fillRect(s.x * cell + pad, s.y * cell + pad, cell - pad * 2, cell - pad * 2);
+    });
+  }
+
+  function tick() {
+    if (!running) return;
+    const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
+
+    if (head.x < 0 || head.x >= size || head.y < 0 || head.y >= size ||
+        snake.find(s => s.x === head.x && s.y === head.y)) {
+      gameOver();
+      return;
+    }
+
+    snake.unshift(head);
+    if (head.x === food.x && head.y === food.y) {
+      score += 10;
+      setScore(score);
+      if (score > best) { best = score; localStorage.setItem('bestSnake', best); setBest(best); }
+      spawnFood();
+      if (speed > 70) speed -= 3;
+    } else {
+      snake.pop();
+    }
+    draw();
+    clearTimeout(timer);
+    timer = setTimeout(tick, speed);
+  }
+
+  function gameOver() {
+    if (rewarded) return;
+    rewarded = true;
+    running = false;
+    clearTimeout(timer);
+    toast('Игра окончена! Счёт: ' + score);
+    if (score >= 50) {
+      const bonus = Math.min(Math.floor(score / 10), 200);
+      api('/api/game/reward', { amount: bonus }).then(j => {
+        if (j.coins !== undefined) {
+          state.coins = j.coins;
+          updateCoinViews();
+          toast(`🪙 +${bonus} монет за игру!`);
+        }
+      });
+    }
+  }
+
+  window.snake_setDir = (x, y) => {
+    if (x === -dir.x && y === -dir.y) return;
+    dir = {x, y};
+  };
+
+  window.snake_adReward = async () => {
+    await showAdRewarded(50, 'Смотреть рекламу — +50 монет');
+  };
+
+  let sx = 0, sy = 0;
+  canvas.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
+  canvas.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+    if (Math.abs(dx) > Math.abs(dy)) window.snake_setDir(dx > 0 ? 1 : -1, 0);
+    else window.snake_setDir(0, dy > 0 ? 1 : -1);
+  }, {passive: true});
+
+  draw();
+  tick();
+
+  gameCleanup = () => {
+    running = false;
+    clearTimeout(timer);
+    delete window.snake_setDir;
+    delete window.snake_adReward;
+  };
+}
+
+// ==========================================================
+// САПЁР
+// ==========================================================
+function startSaper(container) {
+  const size = 8;
+  const minesCount = 10;
+  let field = [];
+  let revealed = [];
+  let flags = [];
+  let gameOver = false;
+  let won = false;
+  let flagsLeft = minesCount;
+  let startTime = 0;
+  let timerInterval = null;
+  let flagMode = false;
+
+  setScore(0);
+  setBest(parseInt(localStorage.getItem('bestSaper') || '0'));
+
+  container.innerHTML = `
+    <div id="saper-board"></div>
+    <div style="margin-top:10px;text-align:center;font-size:14px;">
+      <span id="saperFlags">🚩 Флагов: 10</span> · <span id="saperTime">⏱ 0 сек</span>
+    </div>
+    <div class="controls">
+      <button class="ctrl-btn wide" id="saperFlagBtn" onclick="saper_toggleFlag()">🚩 Режим флага</button>
+    </div>
+    <div style="margin-top:12px;">
+      <button class="ad-btn" onclick="saper_adReward()">📺 +50 монет за рекламу</button>
+    </div>
+  `;
+
+  const board = document.getElementById('saper-board');
+  board.style.gridTemplateColumns = `repeat(${size}, 32px)`;
+
+  function init() {
+    field = Array(size).fill(0).map(() => Array(size).fill(0));
+    revealed = Array(size).fill(0).map(() => Array(size).fill(false));
+    flags = Array(size).fill(0).map(() => Array(size).fill(false));
+
+    let placed = 0;
+    while (placed < minesCount) {
+      const r = Math.floor(Math.random() * size);
+      const c = Math.floor(Math.random() * size);
+      if (field[r][c] !== -1) { field[r][c] = -1; placed++; }
+    }
+
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+      if (field[r][c] === -1) continue;
+      let count = 0;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < size && nc >= 0 && nc < size && field[nr][nc] === -1) count++;
+      }
+      field[r][c] = count;
+    }
+    flagsLeft = minesCount;
+    gameOver = false;
+    won = false;
+    startTime = Date.now();
+  }
+
+  function render() {
+    board.innerHTML = '';
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const d = document.createElement('div');
+        d.className = 's-cell';
+        if (revealed[r][c]) {
+          d.classList.add('open');
+          if (field[r][c] === -1) {
+            d.classList.add('mine');
+            d.innerText = '💣';
+          } else if (field[r][c] > 0) {
+            d.classList.add('n' + Math.min(field[r][c], 4));
+            d.innerText = field[r][c];
+          }
+        } else if (flags[r][c]) {
+          d.classList.add('flag');
+          d.innerText = '🚩';
+        }
+        d.onclick = () => tapCell(r, c);
+        board.appendChild(d);
+      }
+    }
+    document.getElementById('saperFlags').innerText = `🚩 Флагов: ${flagsLeft}`;
+  }
+
+  function tapCell(r, c) {
+    if (gameOver || revealed[r][c]) return;
+    if (flagMode) {
+      if (flags[r][c]) { flags[r][c] = false; flagsLeft++; }
+      else if (flagsLeft > 0) { flags[r][c] = true; flagsLeft--; }
+      render();
+      return;
+    }
+    if (flags[r][c]) return;
+    if (field[r][c] === -1) {
+      revealed[r][c] = true;
+      for (let rr = 0; rr < size; rr++) for (let cc = 0; cc < size; cc++) {
+        if (field[rr][cc] === -1) revealed[rr][cc] = true;
+      }
+      gameOver = true;
+      render();
+      toast('💥 Мина! Игра окончена.');
+      return;
+    }
+    openCell(r, c);
+    render();
+    checkWin();
+  }
+
+  function openCell(r, c) {
+    if (r < 0 || r >= size || c < 0 || c >= size || revealed[r][c] || flags[r][c]) return;
+    revealed[r][c] = true;
+    if (field[r][c] === 0) {
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        if (dr || dc) openCell(r + dr, c + dc);
+      }
+    }
+  }
+
+  function checkWin() {
+    let opened = 0;
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (revealed[r][c]) opened++;
+    if (opened === size * size - minesCount && !won) {
+      won = true;
+      gameOver = true;
+      clearInterval(timerInterval);
+      const sec = Math.floor((Date.now() - startTime) / 1000);
+      const bonus = Math.max(20, Math.min(150 - sec, 200));
+      toast(`🏆 Победа за ${sec} сек! +${bonus} монет`);
+      api('/api/game/reward', { amount: bonus }).then(j => {
+        if (j.coins !== undefined) { state.coins = j.coins; updateCoinViews(); }
+      });
+      const best = parseInt(localStorage.getItem('bestSaper') || '0');
+      if (sec < best || best === 0) {
+        localStorage.setItem('bestSaper', sec);
+        setBest(sec);
+      }
+    }
+  }
+
+  window.saper_toggleFlag = () => {
+    flagMode = !flagMode;
+    document.getElementById('saperFlagBtn').style.background = flagMode ? 'rgba(255,152,0,0.4)' : '';
+  };
+
+  window.saper_adReward = async () => {
+    await showAdRewarded(50, 'Смотреть рекламу — +50 монет');
+  };
+
+  init();
+  render();
+
+  timerInterval = setInterval(() => {
+    if (!gameOver) {
+      const sec = Math.floor((Date.now() - startTime) / 1000);
+      document.getElementById('saperTime').innerText = `⏱ ${sec} сек`;
+    }
+  }, 1000);
+
+  gameCleanup = () => {
+    clearInterval(timerInterval);
+    delete window.saper_toggleFlag;
+    delete window.saper_adReward;
+  };
+}
+
+// ==========================================================
+// ТЕТРИС
+// ==========================================================
+function startTetris(container) {
+  const cols = 10, rows = 20;
+  const cell = 22;
+  const canvasW = cols * cell, canvasH = rows * cell;
+  let board = Array(rows).fill(0).map(() => Array(cols).fill(0));
+  let piece = null;
+  let score = 0;
+  let lines = 0;
+  let gameOver = false;
+  let rewarded = false;
+  let speed = 700;
+  let timer = null;
+
+  setScore(0);
+  setBest(parseInt(localStorage.getItem('bestTetris') || '0'));
+
+  const SHAPES = [
+    {color: '#00bcd4', cells: [[1,1,1,1]], w: 4},
+    {color: '#ffeb3b', cells: [[1,1],[1,1]], w: 2},
+    {color: '#9c27b0', cells: [[0,1,0],[1,1,1]], w: 3},
+    {color: '#4caf50', cells: [[0,1,1],[1,1,0]], w: 3},
+    {color: '#f44336', cells: [[1,1,0],[0,1,1]], w: 3},
+    {color: '#2196f3', cells: [[1,0,0],[1,1,1]], w: 3},
+    {color: '#ff9800', cells: [[0,0,1],[1,1,1]], w: 3}
+  ];
+
+  container.innerHTML = `
+    <canvas id="tetris-canvas" width="${canvasW}" height="${canvasH}"></canvas>
+    <div class="controls">
+      <button class="ctrl-btn" onclick="tetris_move(-1)">←</button>
+      <button class="ctrl-btn" onclick="tetris_rotate()">⟳</button>
+      <button class="ctrl-btn" onclick="tetris_drop()">⤓</button>
+      <button class="ctrl-btn" onclick="tetris_move(1)">→</button>
+    </div>
+    <div style="margin-top:12px;">
+      <button class="ad-btn" onclick="tetris_adReward()">📺 +50 монет за рекламу</button>
+    </div>
+  `;
+
+  const canvas = document.getElementById('tetris-canvas');
+  const ctx = canvas.getContext('2d');
+
+  function spawn() {
+    const s = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+    piece = {
+      cells: s.cells.map(r => [...r]),
+      color: s.color,
+      x: Math.floor((cols - s.w) / 2),
+      y: 0
+    };
+  }
+
+  function collide(p) {
+    for (let r = 0; r < p.cells.length; r++) {
+      for (let c = 0; c < p.cells[0].length; c++) {
+        if (!p.cells[r][c]) continue;
+        const x = p.x + c, y = p.y + r;
+        if (x < 0 || x >= cols || y >= rows) return true;
+        if (y >= 0 && board[y][x]) return true;
+      }
+    }
+    return false;
+  }
+
+  function merge() {
+    for (let r = 0; r < piece.cells.length; r++) {
+      for (let c = 0; c < piece.cells[0].length; c++) {
+        if (!piece.cells[r][c]) continue;
+        const x = piece.x + c, y = piece.y + r;
+        if (y >= 0) board[y][x] = piece.color;
+      }
+    }
+  }
+
+  function clearLines() {
+    let cleared = 0;
+    for (let r = rows - 1; r >= 0; r--) {
+      if (board[r].every(v => v)) {
+        board.splice(r, 1);
+        board.unshift(Array(cols).fill(0));
+        cleared++;
+        r++;
+      }
+    }
+    if (cleared > 0) {
+      const points = [0, 40, 100, 300, 1200][cleared];
+      score += points;
+      lines += cleared;
+      setScore(score);
+      const best = parseInt(localStorage.getItem('bestTetris') || '0');
+      if (score > best) { localStorage.setItem('bestTetris', score); setBest(score); }
+      speed = Math.max(150, 700 - lines * 20);
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#1a1530';
+    ctx.fillRect(0, 0, canvasW, canvasH);
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      ctx.strokeRect(c * cell, r * cell, cell, cell);
+    }
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      if (board[r][c]) {
+        ctx.fillStyle = board[r][c];
+        ctx.fillRect(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
+      }
+    }
+    if (piece) {
+      ctx.fillStyle = piece.color;
+      for (let r = 0; r < piece.cells.length; r++) {
+        for (let c = 0; c < piece.cells[0].length; c++) {
+          if (piece.cells[r][c]) {
+            const x = (piece.x + c) * cell;
+            const y = (piece.y + r) * cell;
+            ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+          }
+        }
+      }
+    }
+  }
+
+  function tick() {
+    if (gameOver) return;
+    if (!piece) spawn();
+    piece.y++;
+    if (collide(piece)) {
+      piece.y--;
+      merge();
+      clearLines();
+      spawn();
+      if (collide(piece)) {
+        gameOver = true;
+        if (!rewarded) {
+          rewarded = true;
+          toast('Игра окончена! Счёт: ' + score);
+          if (score >= 50) {
+            const bonus = Math.min(Math.floor(score / 10), 200);
+            api('/api/game/reward', { amount: bonus }).then(j => {
+              if (j.coins !== undefined) {
+                state.coins = j.coins;
+                updateCoinViews();
+                toast(`🪙 +${bonus} монет!`);
+              }
+            });
+          }
+        }
+        return;
+      }
+    }
+    draw();
+    timer = setTimeout(tick, speed);
+  }
+
+  window.tetris_move = (dx) => {
+    if (gameOver || !piece) return;
+    piece.x += dx;
+    if (collide(piece)) piece.x -= dx;
+    draw();
+  };
+
+  window.tetris_rotate = () => {
+    if (gameOver || !piece) return;
+    const rotated = [];
+    const h = piece.cells.length, w = piece.cells[0].length;
+    for (let c = 0; c < w; c++) {
+      rotated.push([]);
+      for (let r = h - 1; r >= 0; r--) rotated[c].push(piece.cells[r][c]);
+    }
+    const old = piece.cells;
+    piece.cells = rotated;
+    if (collide(piece)) piece.cells = old;
+    draw();
+  };
+
+  window.tetris_drop = () => {
+    if (gameOver || !piece) return;
+    while (!collide(piece)) piece.y++;
+    piece.y--;
+    tick();
+  };
+
+  window.tetris_adReward = async () => {
+    await showAdRewarded(50, 'Смотреть рекламу — +50 монет');
+  };
+
+  spawn();
+  draw();
+  timer = setTimeout(tick, speed);
+
+  gameCleanup = () => {
+    gameOver = true;
+    clearTimeout(timer);
+    delete window.tetris_move;
+    delete window.tetris_rotate;
+    delete window.tetris_drop;
+    delete window.tetris_adReward;
+  };
+}
+
+// ==========================================================
+// СЛОВА ИЗ СЛОВА
+// ==========================================================
+function startWords(container) {
+  const mainWord = 'КОТЁР';
+  const validWords = ['кот', 'ток', 'кто', 'рот', 'тор', 'крот', 'корт', 'рок', 'ор', 'то', 'рё'];
+
+  let currentInput = '';
+  let found = [];
+
+  setScore(0);
+  setBest(found.length);
+
+  container.innerHTML = `
+    <div id="words-area">
+      <div class="words-title">Составьте слова из букв слова «${mainWord}»</div>
+      <div class="letters-row" id="lettersRow"></div>
+      <input class="words-input" id="wordsInput" readonly placeholder="...">
+      <div class="words-actions">
+        <button onclick="words_clear()">Очистить</button>
+        <button onclick="words_check()">Проверить</button>
+      </div>
+      <div class="words-list" id="wordsList"></div>
+      <div style="margin-top:8px;">
+        <button class="ad-btn" onclick="words_adReward()">📺 +50 монет за рекламу</button>
+      </div>
+    </div>
+  `;
+
+  function renderLetters() {
+    const row = document.getElementById('lettersRow');
+    row.innerHTML = '';
+    for (const ch of mainWord) {
+      const b = document.createElement('div');
+      b.className = 'letter-btn';
+      b.innerText = ch;
+      b.onclick = () => addLetter(ch, b);
+      row.appendChild(b);
+    }
+  }
+
+  function addLetter(ch, btn) {
+    if (btn.classList.contains('used')) return;
+    if (currentInput.length >= mainWord.length) return;
+    currentInput += ch;
+    document.getElementById('wordsInput').value = currentInput;
+    btn.classList.add('used');
+  }
+
+  window.words_clear = () => {
+    currentInput = '';
+    document.getElementById('wordsInput').value = '';
+    document.querySelectorAll('.letter-btn').forEach(b => b.classList.remove('used'));
+  };
+
+  window.words_check = () => {
+    const w = currentInput.toLowerCase().replace('ё', 'ё');
+    if (!w) return;
+    if (found.includes(w)) { toast('Это слово уже найдено'); return; }
+    if (validWords.includes(w)) {
+      found.push(w);
+      const list = document.getElementById('wordsList');
+      const chip = document.createElement('div');
+      chip.className = 'word-chip';
+      chip.innerText = w;
+      list.appendChild(chip);
+      setScore(found.length);
+      window.words_clear();
+      api('/api/game/reward', { amount: 5 }).then(j => {
+        if (j.coins !== undefined) { state.coins = j.coins; updateCoinViews(); }
+      });
+      if (found.length === validWords.length) {
+        toast('🏆 Все слова найдены! +100 монет');
+        api('/api/game/reward', { amount: 100 }).then(j => {
+          if (j.coins !== undefined) { state.coins = j.coins; updateCoinViews(); }
+        });
+      }
+    } else {
+      toast('❌ Не такое слово');
+    }
+  };
+
+  window.words_adReward = async () => {
+    await showAdRewarded(50, 'Смотреть рекламу — +50 монет');
+  };
+
+  renderLetters();
+
+  gameCleanup = () => {
+    delete window.words_clear;
+    delete window.words_check;
+    delete window.words_adReward;
+  };
+}
+
+// ========== Старт ==========
+refreshState();
+</script>
+</body>
+</html>
