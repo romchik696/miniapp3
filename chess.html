@@ -4,45 +4,113 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"></script>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden;
-    font-family: -apple-system, sans-serif; background: #1a1a1a; color: #fff; }
-  #canvasWrap { position: fixed; inset: 0; z-index: 1; }
-  #canvasWrap canvas { display: block; touch-action: none; }
-  #menu { position: fixed; inset: 0; display: flex; flex-direction: column;
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: -apple-system, sans-serif; background: #1a1a1a; color: #fff;
+  }
+
+  /* Меню */
+  #menu {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; padding: 24px;
     background: linear-gradient(135deg, #1a1208 0%, #2a1a0a 50%, #0f0a05 100%);
-    z-index: 10; }
+    z-index: 10;
+  }
   #menu h1 { font-size: 28px; margin: 0 0 24px; text-align: center; }
   #menu .row { width: 100%; max-width: 340px; margin-bottom: 16px; }
   #menu label { display: block; margin-bottom: 8px; font-size: 14px; opacity: 0.85; }
-  #menu select { width: 100%; padding: 12px; font-size: 16px;
-    border: none; border-radius: 10px; background: #2a2a2a; color: #fff; }
-  #menu button { width: 100%; max-width: 340px; padding: 14px; font-size: 18px;
+  #menu select {
+    width: 100%; padding: 12px; font-size: 16px;
+    border: none; border-radius: 10px; background: #2a2a2a; color: #fff;
+  }
+  #menu button {
+    width: 100%; max-width: 340px; padding: 14px; font-size: 18px;
     border: none; border-radius: 12px; background: #4caf50; color: #fff;
-    margin-top: 12px; font-weight: bold; cursor: pointer; }
+    margin-top: 12px; font-weight: bold; cursor: pointer;
+  }
   #menu .stats { margin-top: 24px; font-size: 13px; opacity: 0.7; text-align: center; }
-  #hud { position: fixed; top: 0; left: 0; right: 0; padding: 8px 12px;
-    background: rgba(0,0,0,0.75); display: none; justify-content: space-between;
-    align-items: center; font-size: 13px; z-index: 5; backdrop-filter: blur(6px); }
-  #hud .pill { background: rgba(255,255,255,0.1); padding: 4px 10px;
-    border-radius: 20px; font-size: 12px; }
-  #newGameBtn { position: fixed; bottom: 56px; right: 12px; z-index: 6;
-    background: #c62828; color: #fff; border: none; padding: 10px 16px;
-    border-radius: 8px; font-size: 14px; display: none; cursor: pointer;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
-  #status { position: fixed; bottom: 12px; left: 12px; right: 12px; text-align: center;
-    font-size: 15px; z-index: 5; text-shadow: 0 2px 4px black;
-    background: rgba(0,0,0,0.5); padding: 8px; border-radius: 8px; }
-  .loading { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    font-size: 16px; z-index: 3; display: none; background: rgba(0,0,0,0.6);
-    padding: 8px 16px; border-radius: 8px; }
 
-  /* Модалка превращения пешки */
+  /* Игровой экран */
+  #game {
+    position: fixed; inset: 0; display: none; flex-direction: column;
+    align-items: center; justify-content: space-between; padding: 8px;
+    background: #1a1a1a;
+  }
+  #hud {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px; padding: 4px 6px;
+  }
+  #hud .pill {
+    background: rgba(255,255,255,0.12); padding: 4px 10px;
+    border-radius: 20px; font-size: 12px;
+  }
+
+  #boardWrap {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    width: 100%; min-height: 0;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    border: 3px solid #3a2a1a;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+    touch-action: manipulation;
+  }
+  .cell {
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1; user-select: none; -webkit-user-select: none;
+    cursor: pointer; position: relative;
+  }
+  .cell.light { background-color: #e8d4b0; }
+  .cell.dark  { background-color: #6b3a1a; }
+
+  /* Подсветки — порядок важен: последний с !important перекрывает остальные */
+  .cell.last-move    { background-color: rgba(255, 202, 40, 0.65) !important; }
+  .cell.move-hint    { background-color: rgba(102, 187, 106, 0.65) !important; }
+  .cell.capture-hint { background-color: rgba(239, 83, 80, 0.65) !important; }
+  .cell.selected     { background-color: rgba(46, 125, 50, 0.85) !important; }
+  .cell.check        { background-color: rgba(239, 83, 80, 0.95) !important; }
+
+  .piece {
+    font-size: inherit; line-height: 1;
+    pointer-events: none;
+  }
+  .piece.white {
+    color: #ffffff;
+    -webkit-text-stroke: 1px #000;
+    text-shadow: 0 0 2px #000;
+  }
+  .piece.black {
+    color: #111111;
+    -webkit-text-stroke: 1px #fff;
+    text-shadow: 0 0 2px #fff;
+  }
+
+  #status {
+    width: 100%; text-align: center; font-size: 15px; padding: 6px 8px;
+    background: rgba(0,0,0,0.5); border-radius: 8px;
+  }
+
+  #newGameBtn {
+    position: fixed; bottom: 64px; right: 12px; z-index: 20;
+    background: #c62828; color: #fff; border: none; padding: 10px 16px;
+    border-radius: 8px; font-size: 14px; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+
+  .loading {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 16px; z-index: 15; display: none;
+    background: rgba(0,0,0,0.7); padding: 8px 16px; border-radius: 8px;
+  }
+
+  /* Модалка промоции */
   .promo-modal {
     position: fixed; inset: 0; background: rgba(0,0,0,0.7);
     display: flex; align-items: center; justify-content: center; z-index: 30;
@@ -56,7 +124,7 @@
   .promo-title { font-size: 16px; margin-bottom: 14px; }
   .promo-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .promo-buttons button {
-    padding: 14px 8px; font-size: 16px; border: none; border-radius: 10px;
+    padding: 14px 8px; font-size: 20px; border: none; border-radius: 10px;
     background: #444; color: #fff; cursor: pointer;
   }
   .promo-buttons button:active { background: #666; }
@@ -64,10 +132,9 @@
 </head>
 <body>
 
-<div id="canvasWrap"></div>
-
+<!-- Меню -->
 <div id="menu">
-  <h1>♟ 3D Шахматы</h1>
+  <h1>♟ Шахматы (2D)</h1>
   <div class="row">
     <label>Ваш цвет фигур:</label>
     <select id="colorSelect">
@@ -94,30 +161,37 @@
   <div class="stats" id="statsView">Загрузка статистики...</div>
 </div>
 
-<div id="hud">
-  <span class="pill" id="hudLevel">Ур. 5</span>
-  <span class="pill" id="hudColor">Белые</span>
-  <span class="pill" id="hudTurn">Ваш ход</span>
+<!-- Игровой экран -->
+<div id="game">
+  <div id="hud">
+    <span class="pill" id="hudLevel">Ур. 5</span>
+    <span class="pill" id="hudColor">Белые</span>
+    <span class="pill" id="hudTurn">Ваш ход</span>
+  </div>
+  <div id="boardWrap">
+    <div id="board"></div>
+  </div>
+  <div id="status"></div>
 </div>
-<button id="newGameBtn">Новая игра</button>
-<div id="status"></div>
+
+<button id="newGameBtn" style="display:none;">Новая игра</button>
 <div class="loading" id="loading">Бот думает...</div>
 
-<!-- Модалка выбора фигуры при превращении -->
+<!-- Модалка превращения пешки -->
 <div id="promoModal" class="promo-modal hidden">
   <div class="promo-box">
     <div class="promo-title">Выберите фигуру для превращения</div>
     <div class="promo-buttons">
-      <button data-piece="q">♕ Ферзь</button>
-      <button data-piece="r">♖ Ладья</button>
-      <button data-piece="b">♗ Слон</button>
-      <button data-piece="n">♘ Конь</button>
+      <button data-piece="q">♕</button>
+      <button data-piece="r">♖</button>
+      <button data-piece="b">♗</button>
+      <button data-piece="n">♘</button>
     </div>
   </div>
 </div>
 
 <script>
-// Telegram WebApp init
+// Инициализация Telegram WebApp
 try {
   if (window.Telegram && Telegram.WebApp) {
     Telegram.WebApp.ready();
@@ -125,12 +199,13 @@ try {
   }
 } catch (e) {}
 
-// Проверка загрузки библиотек
+// Если chess.js не загрузился — покажем ошибку
 window.addEventListener('DOMContentLoaded', () => {
-  if (typeof THREE === 'undefined' || typeof Chess === 'undefined') {
+  if (typeof Chess === 'undefined') {
     document.getElementById('status').innerText =
-      'Ошибка загрузки библиотек (Three.js / chess.js). Проверьте интернет и перезапустите.';
+      'Ошибка загрузки chess.js. Проверьте интернет и перезапустите.';
   }
+  updateStatsView();
 });
 
 // ========== CHESS AI ==========
@@ -161,6 +236,15 @@ function evalForSideToMove(game) {
   return score;
 }
 
+function orderMoves(moves) {
+  // Взятия и превращения — вперёд
+  moves.sort((a, b) => {
+    const sa = (a.includes('x') ? 2 : 0) + (a.includes('=') ? 1 : 0);
+    const sb = (b.includes('x') ? 2 : 0) + (b.includes('=') ? 1 : 0);
+    return sb - sa;
+  });
+}
+
 function search(game, depth, alpha, beta) {
   if (game.game_over()) {
     if (game.in_checkmate()) return -(100000 + depth * 100);
@@ -170,7 +254,7 @@ function search(game, depth, alpha, beta) {
   if (depth === 0) return evalForSideToMove(game);
 
   const moves = game.moves();
-  moves.sort((a, b) => (b.includes('x') ? 1 : 0) - (a.includes('x') ? 1 : 0));
+  orderMoves(moves);
 
   let best = -Infinity;
   for (const move of moves) {
@@ -184,16 +268,28 @@ function search(game, depth, alpha, beta) {
   return best;
 }
 
-function getBestMove(game, level, botColor) {
+function getBestMove(game, level) {
   const moves = game.moves();
   if (!moves.length) return null;
 
-  const randChance = level === 1 ? 0.75 : level === 2 ? 0.5 : level === 3 ? 0.25 : level === 4 ? 0.12 : 0;
-  if (Math.random() < randChance) return moves[Math.floor(Math.random() * moves.length)];
+  // Уровни 1-2: почти случайные ходы
+  if (level <= 1) return moves[Math.floor(Math.random() * moves.length)];
+  if (level === 2) {
+    if (Math.random() < 0.6) return moves[Math.floor(Math.random() * moves.length)];
+  }
 
-  const depth = level <= 3 ? 1 : level <= 5 ? 2 : level <= 7 ? 3 : level <= 9 ? 4 : 5;
-  const timeLimit = level >= 10 ? 4000 : level >= 8 ? 2500 : 1500;
+  // Глубина и лимит времени под уровень
+  let depth, timeLimit;
+  if (level <= 4) { depth = 1; timeLimit = 40; }
+  else if (level <= 6) { depth = 2; timeLimit = 120; }
+  else if (level === 7) { depth = 2; timeLimit = 250; }
+  else if (level === 8) { depth = 3; timeLimit = 450; }
+  else if (level === 9) { depth = 3; timeLimit = 700; }
+  else { depth = 4; timeLimit = 1200; } // 10 уровень
 
+  orderMoves(moves);
+
+  // Перемешаем ходы одного приоритета, чтобы бот не был предсказуем
   for (let i = moves.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [moves[i], moves[j]] = [moves[j], moves[i]];
@@ -214,351 +310,111 @@ function getBestMove(game, level, botColor) {
   return bestMove;
 }
 
-// ========== 3D RENDERING ==========
-let scene, camera, renderer, controls;
-let boardGroup, piecesGroup;
+// ========== ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ==========
 let chess, playerColor, botColor, difficulty;
 let isPlayerTurn = false;
 let selectedSquare = null, legalMoves = [];
 let lastMove = null;
-let pendingPromo = null;
-let isPromoOpen = false;
-let usingFallbackOrbit = false;
+let pendingPromo = null, isPromoOpen = false;
+let gameSaved = false;
 
-const SQ = 1;
+const PIECE_SYMBOLS = {
+  w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
+  b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
+};
 
-function init3D() {
-  if (scene) return;
+const boardEl = document.getElementById('board');
+const boardWrap = document.getElementById('boardWrap');
 
-  if (typeof THREE === 'undefined') {
-    throw new Error('Three.js не загрузился');
-  }
-
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x140e08);
-  scene.fog = new THREE.Fog(0x140e08, 14, 28);
-
-  const wrap = document.getElementById('canvasWrap');
-  const w = wrap.clientWidth || window.innerWidth;
-  const h = wrap.clientHeight || window.innerHeight;
-  camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
-  camera.position.set(0, 9, 9);
-
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-  renderer.setSize(w, h);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  wrap.appendChild(renderer.domElement);
-
-  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-  const dir = new THREE.DirectionalLight(0xfff2e0, 0.95);
-  dir.position.set(6, 14, 6);
-  dir.castShadow = true;
-  dir.shadow.mapSize.width = 1024;
-  dir.shadow.mapSize.height = 1024;
-  dir.shadow.camera.left = -6;
-  dir.shadow.camera.right = 6;
-  dir.shadow.camera.top = 6;
-  dir.shadow.camera.bottom = -6;
-  dir.shadow.camera.near = 0.5;
-  dir.shadow.camera.far = 30;
-  scene.add(dir);
-
-  const dir2 = new THREE.DirectionalLight(0xffaa55, 0.4);
-  dir2.position.set(-6, 6, -6);
-  scene.add(dir2);
-
-  boardGroup = createBoard();
-  scene.add(boardGroup);
-
-  piecesGroup = new THREE.Group();
-  scene.add(piecesGroup);
-
-  // OrbitControls может отсутствовать (если CDN не загрузил examples/js)
-  if (typeof THREE.OrbitControls === 'function') {
-    controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.minDistance = 6;
-    controls.maxDistance = 16;
-    controls.maxPolarAngle = Math.PI / 2.05;
-    controls.enablePan = false;
-  } else {
-    // Fallback: простое вращение камеры пальцем
-    usingFallbackOrbit = true;
-    let dragging = false, lastX = 0, lastY = 0;
-    let theta = 0, phi = 0.9, radius = 12;
-    const target = new THREE.Vector3(0, 0, 0);
-
-    const updateCamera = () => {
-      const baseAngle = playerColor === 'b' ? Math.PI : 0;
-      const a = theta + baseAngle;
-      camera.position.x = target.x + radius * Math.cos(a) * Math.sin(phi);
-      camera.position.z = target.z + radius * Math.sin(a) * Math.sin(phi);
-      camera.position.y = target.y + radius * Math.cos(phi);
-      camera.lookAt(target);
-    };
-    updateCamera();
-
-    const el = renderer.domElement;
-    el.addEventListener('pointerdown', e => {
-      dragging = true; lastX = e.clientX; lastY = e.clientY;
-    });
-    el.addEventListener('pointermove', e => {
-      if (!dragging) return;
-      const dx = e.clientX - lastX, dy = e.clientY - lastY;
-      lastX = e.clientX; lastY = e.clientY;
-      theta -= dx * 0.01;
-      phi = Math.max(0.3, Math.min(1.45, phi - dy * 0.01));
-      updateCamera();
-    });
-    el.addEventListener('pointerup', () => dragging = false);
-    el.addEventListener('pointercancel', () => dragging = false);
-    controls = { update: () => {} };
-  }
-
-  renderer.domElement.addEventListener('pointerdown', onPointerDown);
-  window.addEventListener('resize', onResize);
-
-  animate();
+// ========== ОТРИСОВКА ==========
+function updateBoardSize() {
+  if (!boardWrap || !boardEl) return;
+  const rect = boardWrap.getBoundingClientRect();
+  const size = Math.max(100, Math.min(rect.width, rect.height) * 0.96);
+  boardEl.style.width = size + 'px';
+  boardEl.style.height = size + 'px';
+  boardEl.style.fontSize = (size / 8 * 0.82) + 'px';
 }
 
-function onResize() {
-  if (!camera || !renderer) return;
-  const wrap = document.getElementById('canvasWrap');
-  const w = wrap.clientWidth || window.innerWidth;
-  const h = wrap.clientHeight || window.innerHeight;
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  renderer.setSize(w, h);
-}
-
-function animate() {
-  requestAnimationFrame(animate);
-  if (controls && controls.update) controls.update();
-  if (renderer && scene && camera) renderer.render(scene, camera);
-}
-
-function createBoard() {
-  const g = new THREE.Group();
-
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a1508, roughness: 0.6, metalness: 0.2 });
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.4, 9.2), frameMat);
-  frame.position.y = -0.25;
-  frame.receiveShadow = true;
-  frame.castShadow = true;
-  g.add(frame);
-
-  const lightMat = new THREE.MeshStandardMaterial({ color: 0xe8d4b0, roughness: 0.85 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x6b3a1a, roughness: 0.85 });
-
-  for (let rank = 1; rank <= 8; rank++) {
-    for (let file = 0; file < 8; file++) {
-      const isLight = ((file + rank) % 2) === 0;
-      const sq = new THREE.Mesh(
-        new THREE.BoxGeometry(SQ * 0.98, 0.12, SQ * 0.98),
-        isLight ? lightMat.clone() : darkMat.clone()
-      );
-      sq.position.set(file - 3.5, -0.04, 4.5 - rank);
-      sq.receiveShadow = true;
-      sq.userData.square = String.fromCharCode(97 + file) + rank;
-      sq.userData.isSquare = true;
-      sq.userData.origColor = sq.material.color.getHex();
-      g.add(sq);
-    }
-  }
-  return g;
-}
-
-function createPiece(type, color) {
-  const group = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: color === 'w' ? 0xf5efe0 : 0x1e1810,
-    metalness: 0.35, roughness: 0.4
-  });
-  const accentMat = new THREE.MeshStandardMaterial({
-    color: color === 'w' ? 0xd4af37 : 0x8b6914,
-    metalness: 0.85, roughness: 0.3
-  });
-
-  const add = (m, y) => {
-    m.castShadow = true;
-    m.receiveShadow = true;
-    m.position.y = y;
-    group.add(m);
-    return m;
-  };
-
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.12, 24), bodyMat), 0.06);
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.03, 24), accentMat), 0.135);
-
-  if (type === 'p') {
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.27, 0.42, 24), bodyMat), 0.36);
-    add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 24), bodyMat), 0.72);
-  } else if (type === 'r') {
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.29, 0.58, 24), bodyMat), 0.42);
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 24), bodyMat), 0.76);
-    for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2 + Math.PI / 4;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.22, 0.13), bodyMat);
-      m.position.set(Math.cos(a) * 0.22, 0.92, Math.sin(a) * 0.22);
-      m.castShadow = true;
-      group.add(m);
-    }
-  } else if (type === 'n') {
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.3, 0.38, 24), bodyMat), 0.32);
-    const head = add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 24), bodyMat), 0.72);
-    head.scale.set(1, 1.1, 1.35);
-    head.position.z = 0.06;
-    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.13, 0.28, 16), bodyMat);
-    snout.rotation.x = Math.PI / 2.4;
-    snout.position.set(0, 0.66, 0.32);
-    snout.castShadow = true;
-    group.add(snout);
-    for (const sx of [-0.1, 0.1]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.15, 8), bodyMat);
-      ear.position.set(sx, 0.9, -0.05);
-      ear.castShadow = true;
-      group.add(ear);
-    }
-  } else if (type === 'b') {
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.28, 0.58, 24), bodyMat), 0.42);
-    const h = add(new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 24), bodyMat), 0.85);
-    h.scale.y = 1.35;
-    add(new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 12), accentMat), 1.08);
-  } else if (type === 'q') {
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.32, 0.72, 24), bodyMat), 0.5);
-    add(new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 24), bodyMat), 1.0);
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4;
-      const c = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), accentMat);
-      c.position.set(Math.cos(a) * 0.17, 1.21, Math.sin(a) * 0.17);
-      c.castShadow = true;
-      group.add(c);
-    }
-  } else if (type === 'k') {
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.34, 0.85, 24), bodyMat), 0.55);
-    add(new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 24), bodyMat), 1.1);
-    const cv = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.24, 0.07), accentMat);
-    cv.position.y = 1.42;
-    cv.castShadow = true;
-    group.add(cv);
-    const ch = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.07), accentMat);
-    ch.position.y = 1.36;
-    ch.castShadow = true;
-    group.add(ch);
-  }
-  return group;
-}
-
-function clearPieces() {
-  if (!piecesGroup) return;
-  while (piecesGroup.children.length) {
-    const p = piecesGroup.children[0];
-    piecesGroup.remove(p);
-    p.traverse(o => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material && o.material.dispose) o.material.dispose();
-    });
-  }
-}
-
-function placePieces() {
-  clearPieces();
-  const board = chess.board();
-  for (let i = 0; i < 8; i++) {
-    for (let file = 0; file < 8; file++) {
-      const p = board[i][file];
-      if (!p) continue;
-      const rank = 8 - i;
-      const piece = createPiece(p.type, p.color);
-      piece.position.set(file - 3.5, 0, 4.5 - rank);
-      piece.userData.square = String.fromCharCode(97 + file) + rank;
-      piecesGroup.add(piece);
-    }
-  }
-}
-
-function clearHighlights() {
-  boardGroup.children.forEach(sq => {
-    if (sq.userData.isSquare) {
-      if (sq.userData.origColor !== undefined) {
-        if (!sq.userData.origMat) sq.userData.origMat = sq.material;
-        sq.material = sq.userData.origMat.clone();
-        sq.material.color.setHex(sq.userData.origColor);
-      }
-    }
-  });
-}
-
-function highlightSquare(square, colorHex) {
-  const sq = boardGroup.children.find(o => o.userData.square === square);
-  if (!sq) return;
-  if (!sq.userData.origMat) {
-    sq.userData.origMat = sq.material;
-    sq.userData.origColor = sq.material.color.getHex();
-  }
-  sq.material = sq.userData.origMat.clone();
-  sq.material.color.setHex(colorHex);
-}
-
-const raycaster = new THREE.Raycaster();
-const pointerVec = new THREE.Vector2();
-
-function onPointerDown(e) {
-  if (isPromoOpen) return;
-  if (!chess || !isPlayerTurn || chess.game_over()) return;
-  if (usingFallbackOrbit) {
-    // В fallback-режиме тап может быть началом вращения; обрабатываем только если смещение маленькое
-    // Проще: обрабатываем pointerup с проверкой смещения
-    window._downPos = { x: e.clientX, y: e.clientY };
-    return;
-  }
-  processTap(e.clientX, e.clientY);
-}
-
-window.addEventListener('pointerup', e => {
-  if (usingFallbackOrbit && window._downPos) {
-    const dx = e.clientX - window._downPos.x;
-    const dy = e.clientY - window._downPos.y;
-    if (Math.sqrt(dx * dx + dy * dy) < 10) {
-      processTap(e.clientX, e.clientY);
-    }
-    window._downPos = null;
+window.addEventListener('resize', () => {
+  if (document.getElementById('game').style.display === 'flex') {
+    updateBoardSize();
   }
 });
 
-function processTap(clientX, clientY) {
-  if (isPromoOpen) return;
-  if (!chess || !isPlayerTurn || chess.game_over()) return;
+function renderBoard() {
+  if (!chess) return;
+  boardEl.innerHTML = '';
 
-  pointerVec.x = (clientX / window.innerWidth) * 2 - 1;
-  pointerVec.y = -(clientY / window.innerHeight) * 2 + 1;
-  raycaster.setFromCamera(pointerVec, camera);
+  const ranks = playerColor === 'w' ? [8,7,6,5,4,3,2,1] : [1,2,3,4,5,6,7,8];
+  const files = playerColor === 'w' ? ['a','b','c','d','e','f','g','h'] : ['h','g','f','e','d','c','b','a'];
 
-  const pieceHits = raycaster.intersectObjects(piecesGroup.children, true);
-  const squareHits = raycaster.intersectObjects(
-    boardGroup.children.filter(o => o.userData.isSquare), false
-  );
+  const check = chess.in_check();
+  const turnColor = chess.turn();
 
-  let hitSquare = null;
-  if (pieceHits.length) {
-    let obj = pieceHits[0].object;
-    while (obj && !obj.userData.square) obj = obj.parent;
-    if (obj) hitSquare = obj.userData.square;
-  } else if (squareHits.length) {
-    hitSquare = squareHits[0].object.userData.square;
+  for (const r of ranks) {
+    for (const f of files) {
+      const square = f + r;
+      const cell = document.createElement('div');
+      const fileIndex = f.charCodeAt(0) - 97;
+      cell.className = 'cell ' + (((fileIndex + r) % 2) === 0 ? 'light' : 'dark');
+      cell.dataset.square = square;
+
+      // Последний ход
+      if (lastMove && (square === lastMove.from || square === lastMove.to)) {
+        cell.classList.add('last-move');
+      }
+      // Выбранная клетка
+      if (selectedSquare === square) {
+        cell.classList.add('selected');
+      }
+      // Возможные ходы
+      if (legalMoves.includes(square)) {
+        const target = chess.get(square);
+        if (target && target.color !== playerColor) {
+          cell.classList.add('capture-hint');
+        } else {
+          cell.classList.add('move-hint');
+        }
+      }
+      // Шах
+      if (check) {
+        const p = chess.get(square);
+        if (p && p.type === 'k' && p.color === turnColor) {
+          cell.classList.add('check');
+        }
+      }
+
+      const piece = chess.get(square);
+      if (piece) {
+        const span = document.createElement('span');
+        span.className = 'piece ' + (piece.color === 'w' ? 'white' : 'black');
+        span.textContent = PIECE_SYMBOLS[piece.color][piece.type];
+        cell.appendChild(span);
+      }
+
+      boardEl.appendChild(cell);
+    }
   }
-  if (!hitSquare) return;
-  handleSquareTap(hitSquare);
 }
 
+// ========== ОБРАБОТКА КЛИКОВ ==========
+boardEl.addEventListener('click', (e) => {
+  if (isPromoOpen) return;
+  const cell = e.target.closest('.cell');
+  if (!cell) return;
+  handleSquareTap(cell.dataset.square);
+});
+
 function handleSquareTap(square) {
+  if (!chess || !isPlayerTurn || chess.game_over()) return;
+
   const piece = chess.get(square);
 
+  // Ход на выбранную клетку
   if (selectedSquare && legalMoves.includes(square)) {
-    const v = chess.moves({ square: selectedSquare, verbose: true }).find(m => m.to === square);
+    const verbose = chess.moves({ square: selectedSquare, verbose: true });
+    const v = verbose.find(m => m.to === square);
     if (v && v.promotion) {
       openPromotionModal(selectedSquare, square);
       return;
@@ -567,32 +423,28 @@ function handleSquareTap(square) {
     return;
   }
 
+  // Выбор своей фигуры
   if (piece && piece.color === playerColor) {
     selectedSquare = square;
     legalMoves = chess.moves({ square, verbose: true }).map(m => m.to);
-    clearHighlights();
-    highlightSquare(square, 0x2e7d32);
-    legalMoves.forEach(sq => {
-      const target = chess.get(sq);
-      highlightSquare(sq, target ? 0xef5350 : 0x66bb6a);
-    });
+    renderBoard();
   } else {
     selectedSquare = null;
     legalMoves = [];
-    clearHighlights();
+    renderBoard();
   }
 }
 
 function performMove(from, to, promotion) {
   const move = { from, to };
   if (promotion) move.promotion = promotion;
-  chess.move(move);
+  const res = chess.move(move);
+  if (!res) return;
 
   selectedSquare = null;
   legalMoves = [];
-  lastMove = move;
-  placePieces();
-  clearHighlights();
+  lastMove = { from, to };
+  renderBoard();
   updateStatus();
 
   if (chess.game_over()) {
@@ -601,7 +453,7 @@ function performMove(from, to, promotion) {
     isPlayerTurn = false;
     updateHudTurn(false);
     document.getElementById('loading').style.display = 'block';
-    setTimeout(botMove, 200);
+    setTimeout(botMove, 40);
   }
 }
 
@@ -627,17 +479,30 @@ document.querySelectorAll('#promoModal button[data-piece]').forEach(btn => {
   });
 });
 
+// ========== БОТ ==========
 function botMove() {
   document.getElementById('loading').style.display = 'none';
-  if (chess.game_over()) return endGame();
-  if (chess.turn() !== botColor) return;
+  if (!chess || chess.game_over()) return endGame();
+  if (chess.turn() !== botColor) {
+    isPlayerTurn = true;
+    updateHudTurn(true);
+    return;
+  }
 
-  const move = getBestMove(chess, difficulty, botColor);
+  const move = getBestMove(chess, difficulty);
   if (move) {
     chess.move(move);
-    placePieces();
+    // lastMove из SAN не содержит from/to, поэтому берём из undo
+    // Проще: после move() узнать ход через chess.history({verbose:true})
+    const history = chess.history({ verbose: true });
+    if (history.length) {
+      const last = history[history.length - 1];
+      lastMove = { from: last.from, to: last.to };
+    }
+    renderBoard();
     updateStatus();
   }
+
   if (chess.game_over()) {
     endGame();
   } else {
@@ -646,6 +511,7 @@ function botMove() {
   }
 }
 
+// ========== СТАТУС И HUD ==========
 function updateHudTurn(isPlayer) {
   document.getElementById('hudTurn').innerText = isPlayer ? 'Ваш ход' : 'Ход бота';
 }
@@ -658,10 +524,10 @@ function updateStatus() {
     const winner = loser === 'w' ? 'чёрные' : 'белые';
     const playerWon = loser !== playerColor;
     text = playerWon ? '🏆 Мат! Вы победили!' : `💀 Мат. Победили ${winner}`;
-    saveStat(playerWon ? 'wins' : 'losses');
+    if (!gameSaved) { saveStat(playerWon ? 'wins' : 'losses'); gameSaved = true; }
   } else if (chess.in_draw() || chess.in_stalemate() || chess.in_threefold_repetition()) {
     text = '🤝 Ничья';
-    saveStat('draws');
+    if (!gameSaved) { saveStat('draws'); gameSaved = true; }
   } else if (chess.in_check()) {
     text = `Шах! Ход: ${chess.turn() === 'w' ? 'белые' : 'чёрные'}`;
   } else {
@@ -676,7 +542,7 @@ function endGame() {
   updateHudTurn(false);
 }
 
-// ========== STATS (localStorage) ==========
+// ========== СТАТИСТИКА ==========
 function loadStats() {
   try {
     return JSON.parse(localStorage.getItem('chessStats') || '{"wins":0,"losses":0,"draws":0}');
@@ -690,78 +556,71 @@ function saveStat(key) {
 }
 function updateStatsView() {
   const s = loadStats();
-  document.getElementById('statsView').innerText =
-    `Победы: ${s.wins} · Поражения: ${s.losses} · Ничьи: ${s.draws}`;
+  const el = document.getElementById('statsView');
+  if (el) el.innerText = `Победы: ${s.wins} · Поражения: ${s.losses} · Ничьи: ${s.draws}`;
 }
 
-// ========== GAME FLOW ==========
+// ========== СТАРТ ИГРЫ ==========
 document.getElementById('startBtn').onclick = () => {
-  try {
-    if (typeof Chess === 'undefined') {
-      document.getElementById('status').innerText = 'Ошибка: chess.js не загрузился.';
-      return;
-    }
+  if (typeof Chess === 'undefined') {
+    alert('chess.js не загрузился. Проверьте интернет и перезапустите.');
+    return;
+  }
 
-    playerColor = document.getElementById('colorSelect').value;
-    botColor = playerColor === 'w' ? 'b' : 'w';
-    difficulty = parseInt(document.getElementById('levelSelect').value);
+  playerColor = document.getElementById('colorSelect').value;
+  botColor = playerColor === 'w' ? 'b' : 'w';
+  difficulty = parseInt(document.getElementById('levelSelect').value);
 
-    chess = new Chess();
-    selectedSquare = null;
-    legalMoves = [];
-    lastMove = null;
-    isPlayerTurn = (playerColor === 'w');
+  chess = new Chess();
+  selectedSquare = null;
+  legalMoves = [];
+  lastMove = null;
+  pendingPromo = null;
+  isPromoOpen = false;
+  gameSaved = false;
+  isPlayerTurn = (playerColor === 'w');
 
-    document.getElementById('menu').style.display = 'none';
-    document.getElementById('hud').style.display = 'flex';
-    document.getElementById('newGameBtn').style.display = 'block';
-    document.getElementById('hudLevel').innerText = 'Ур. ' + difficulty;
-    document.getElementById('hudColor').innerText = playerColor === 'w' ? '♔ Белые' : '♚ Чёрные';
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('game').style.display = 'flex';
+  document.getElementById('newGameBtn').style.display = 'block';
+  document.getElementById('hudLevel').innerText = 'Ур. ' + difficulty;
+  document.getElementById('hudColor').innerText = playerColor === 'w' ? '♔ Белые' : '♚ Чёрные';
 
-    // Сначала статус, потом 3D (чтобы при ошибке 3D пользователь увидел сообщение)
+  // Дать DOM отрисоваться, затем размеры и доска
+  requestAnimationFrame(() => {
+    updateBoardSize();
+    renderBoard();
     updateStatus();
     updateHudTurn(isPlayerTurn);
+  });
 
-    init3D();
-
-    if (playerColor === 'b') {
-      camera.position.set(0, 9, -9);
-    } else {
-      camera.position.set(0, 9, 9);
-    }
-    if (controls && controls.target) controls.target.set(0, 0, 0);
-    camera.lookAt(0, 0, 0);
-
-    placePieces();
-    updateStatus();
-
-    if (playerColor === 'b') {
-      setTimeout(() => {
-        isPlayerTurn = false;
-        updateHudTurn(false);
-        document.getElementById('loading').style.display = 'block';
-        setTimeout(botMove, 500);
-      }, 600);
-    }
-  } catch (err) {
-    console.error(err);
-    document.getElementById('status').innerText = 'Ошибка 3D: ' + (err && err.message ? err.message : err);
+  // Если играем чёрными — бот ходит первым
+  if (playerColor === 'b') {
+    setTimeout(() => {
+      isPlayerTurn = false;
+      updateHudTurn(false);
+      document.getElementById('loading').style.display = 'block';
+      setTimeout(botMove, 300);
+    }, 500);
   }
 };
 
+// ========== НОВАЯ ИГРА ==========
 document.getElementById('newGameBtn').onclick = () => {
   closePromotionModal();
   document.getElementById('menu').style.display = 'flex';
-  document.getElementById('hud').style.display = 'none';
+  document.getElementById('game').style.display = 'none';
   document.getElementById('newGameBtn').style.display = 'none';
   document.getElementById('status').innerText = '';
   document.getElementById('loading').style.display = 'none';
-  clearHighlights();
-  clearPieces();
+  boardEl.innerHTML = '';
   chess = null;
+  selectedSquare = null;
+  legalMoves = [];
+  lastMove = null;
+  isPlayerTurn = false;
+  updateStatsView();
 };
-
-updateStatsView();
 </script>
 </body>
 </html>
