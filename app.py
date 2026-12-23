@@ -19,7 +19,7 @@ from db import (
 )
 
 # ============ НАСТРОЙКИ ============
-BOT_TOKEN = "9240003020:AAFwEiGO2tPo5-Spsa0_GnoS0F5iUnQ5CHo"
+BOT_TOKEN = "ВСТАВЬТЕ_СЮДА_АКТУАЛЬНЫЙ_ТОКЕН"
 
 bot = telebot.TeleBot(BOT_TOKEN, threaded=False)
 app = Flask(__name__)
@@ -31,7 +31,7 @@ def get_base_url():
     return BASE_URL
 
 
-# ============ ДЕМО-ВОПРОСЫ (русский язык) ============
+# ============ ДЕМО-ВОПРОСЫ ============
 def seed_questions():
     if count_questions() > 0:
         return
@@ -102,7 +102,7 @@ def start(message):
                                    web_app=types.WebAppInfo(url=base + "exam")),
         types.InlineKeyboardButton("♟ Шахматы (2D)",
                                    web_app=types.WebAppInfo(url=base + "chess")),
-        types.InlineKeyboardButton("🎮 Игры (2048, Змейка, Сапёр, Тетрис, Слова)",
+        types.InlineKeyboardButton("🎮 Игры (2048, Змейка, Сапёр, Тетрис, Слова, Flappy)",
                                    web_app=types.WebAppInfo(url=base + "games"))
     )
     bot.send_message(uid, f"Ваш баланс: {bal}$\n\nВыберите действие:", reply_markup=markup)
@@ -394,7 +394,6 @@ def api_game_exchange():
     if left is None:
         return jsonify(error='not_enough'), 400
 
-    # 1 монета = 20$
     money = coins_to_spend * 20
     bal = add_balance(uid, money)
 
