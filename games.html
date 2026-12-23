@@ -14,13 +14,12 @@
   }
   #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
 
-  /* ===== Общий заголовок ===== */
   .topbar {
     display: flex; align-items: center; justify-content: space-between;
     padding: 10px 12px; background: linear-gradient(135deg, #1e1b2e, #2a2140);
     border-bottom: 1px solid #3a2f55; flex-shrink: 0;
   }
-  .topbar .title { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
+  .topbar .title { font-size: 16px; font-weight: 700; }
   .topbar .coins {
     display: flex; align-items: center; gap: 6px;
     background: rgba(255,200,60,0.15); padding: 6px 12px;
@@ -32,7 +31,6 @@
     padding: 6px 12px; border-radius: 8px; font-size: 14px; cursor: pointer;
   }
 
-  /* ===== Меню игр ===== */
   #menu {
     flex: 1; overflow-y: auto; padding: 16px;
     display: flex; flex-direction: column; gap: 12px;
@@ -84,7 +82,6 @@
   .game-card .name { font-size: 15px; font-weight: 700; }
   .game-card .desc { font-size: 11px; opacity: 0.65; margin-top: 4px; }
 
-  /* ===== Игровой экран ===== */
   #gameArea {
     flex: 1; display: none; flex-direction: column;
     align-items: center; justify-content: center; padding: 12px;
@@ -100,7 +97,6 @@
     font-size: 13px; font-weight: 700;
   }
 
-  /* 2048 */
   #g2048-board {
     display: grid; grid-template-columns: repeat(4, 1fr);
     grid-template-rows: repeat(4, 1fr);
@@ -126,7 +122,6 @@
   .tile.v1024 { background: #edc53f; color: #fff; font-size: 16px; }
   .tile.v2048 { background: #edc22e; color: #fff; font-size: 16px; }
 
-  /* Сапёр */
   #saper-board {
     display: grid; gap: 2px; background: #2a2140; padding: 6px;
     border-radius: 10px;
@@ -144,14 +139,12 @@
   .s-cell.n3 { color: #ef5350; }
   .s-cell.n4 { color: #ab47bc; }
 
-  /* Canvas games */
   #snake-canvas, #tetris-canvas {
     background: #1a1530; border-radius: 12px;
     box-shadow: 0 0 0 2px #3a2f55;
     touch-action: none; display: block;
   }
 
-  /* Слова */
   #words-area {
     display: flex; flex-direction: column; align-items: center; gap: 14px;
     padding: 16px; width: 100%;
@@ -189,7 +182,6 @@
     border-radius: 14px; font-size: 13px; font-weight: 600;
   }
 
-  /* Кнопки управления */
   .controls {
     display: flex; gap: 10px; margin-top: 12px; justify-content: center;
   }
@@ -210,7 +202,6 @@
     box-shadow: 0 4px 12px rgba(255,87,34,0.3);
   }
 
-  /* Модалки */
   .modal {
     position: fixed; inset: 0; background: rgba(0,0,0,0.85);
     display: flex; align-items: center; justify-content: center;
@@ -232,7 +223,6 @@
   }
   .ad-timer { font-size: 14px; opacity: 0.8; margin-top: 8px; }
 
-  /* Тост */
   .toast {
     position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
     background: rgba(0,0,0,0.9); color: #fff; padding: 12px 20px;
@@ -246,14 +236,12 @@
 <body>
 <div id="app">
 
-  <!-- Topbar -->
   <div class="topbar">
     <button class="back-btn" id="backBtn" style="display:none;" onclick="goMenu()">← Назад</button>
     <div class="title" id="topTitle">🎮 Игровой хаб</div>
     <div class="coins">🪙 <span id="coinsCount">0</span></div>
   </div>
 
-  <!-- Меню -->
   <div id="menu">
     <div class="balance-card">
       <div>
@@ -304,10 +292,14 @@
         <div class="name">Слова из слова</div>
         <div class="desc">Составь как можно больше слов</div>
       </div>
+      <div class="game-card" onclick="openGame('flappy')" style="grid-column: span 2;">
+        <div class="emoji">🚀</div>
+        <div class="name">Космический челнок</div>
+        <div class="desc">Flappy Bird с настоящей физикой</div>
+      </div>
     </div>
   </div>
 
-  <!-- Игровая зона -->
   <div id="gameArea">
     <div class="game-hud">
       <div class="score" id="gameScore">Счёт: 0</div>
@@ -317,7 +309,6 @@
   </div>
 </div>
 
-<!-- Модалка рекламы -->
 <div class="modal hidden" id="adModal">
   <div class="modal-box">
     <h2 id="adTitle">Реклама</h2>
@@ -332,7 +323,6 @@
 <div class="toast" id="toast"></div>
 
 <script>
-// Telegram init
 try {
   if (window.Telegram && Telegram.WebApp) {
     Telegram.WebApp.ready();
@@ -342,7 +332,6 @@ try {
 
 const initData = (window.Telegram && Telegram.WebApp) ? Telegram.WebApp.initData : '';
 
-// ========== API ==========
 async function api(path, body) {
   const r = await fetch(path, {
     method: 'POST',
@@ -357,7 +346,7 @@ let state = { coins: 0, balance: 0, canDaily: false };
 async function refreshState() {
   try {
     const j = await api('/api/game/me', {});
-    if (j.error) { return; }
+    if (j.error) return;
     state.coins = j.coins;
     state.balance = j.balance;
     state.canDaily = j.can_daily;
@@ -386,7 +375,6 @@ function toast(text) {
   setTimeout(() => el.classList.remove('show'), 2500);
 }
 
-// ========== Ежедневный бонус и обмен ==========
 async function claimDaily() {
   const j = await api('/api/game/daily', {});
   if (j.error === 'already_claimed') { toast('Бонус уже получен сегодня'); return; }
@@ -415,7 +403,6 @@ async function exchangeCoins() {
   toast(`💱 ${n} монет → ${j.added_money}$`);
 }
 
-// ========== Rewarded-реклама (заглушка) ==========
 let adTimerId = null;
 
 function showAdRewarded(rewardCoins, title) {
@@ -453,7 +440,6 @@ function closeAd() {
   document.getElementById('adModal').classList.add('hidden');
 }
 
-// ========== Навигация ==========
 let gameCleanup = null;
 
 function goMenu() {
@@ -463,6 +449,8 @@ function goMenu() {
   document.getElementById('backBtn').style.display = 'none';
   document.getElementById('topTitle').innerText = '🎮 Игровой хаб';
   document.getElementById('gameContent').innerHTML = '';
+  const hud = document.querySelector('.game-hud');
+  if (hud) hud.style.display = 'flex';
   refreshState();
 }
 
@@ -475,18 +463,22 @@ function openGame(name) {
     'snake': '🐍 Змейка',
     'saper': '💣 Сапёр',
     'tetris': '🧱 Тетрис',
-    'words': '📝 Слова из слова'
+    'words': '📝 Слова из слова',
+    'flappy': '🚀 Космический челнок'
   };
   document.getElementById('topTitle').innerText = titles[name] || 'Игра';
 
   const content = document.getElementById('gameContent');
   content.innerHTML = '';
+  const hud = document.querySelector('.game-hud');
+  if (hud) hud.style.display = (name === 'flappy') ? 'none' : 'flex';
 
   if (name === '2048') start2048(content);
   else if (name === 'snake') startSnake(content);
   else if (name === 'saper') startSaper(content);
   else if (name === 'tetris') startTetris(content);
   else if (name === 'words') startWords(content);
+  else if (name === 'flappy') startFlappy(content);
 }
 
 function setScore(s) { document.getElementById('gameScore').innerText = 'Счёт: ' + s; }
@@ -619,7 +611,6 @@ function start2048(container) {
     return false;
   }
 
-  // Свайпы
   let sx = 0, sy = 0;
   board.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
   board.addEventListener('touchend', e => {
@@ -1247,6 +1238,346 @@ function startWords(container) {
     delete window.words_clear;
     delete window.words_check;
     delete window.words_adReward;
+  };
+}
+
+// ==========================================================
+// КОСМИЧЕСКИЙ ЧЕЛНОК (Flappy Bird)
+// ==========================================================
+function startFlappy(container) {
+  const W = 360, H = 600;
+  const BIRD_X = 90;
+  const BIRD_R = 15;
+  const GRAVITY = 1600;
+  const JUMP = -480;
+  const TERMINAL = 700;
+  const PIPE_W = 60;
+  const PIPE_GAP = 140;
+  const PIPE_SPACING = 220;
+  const PIPE_SPEED_MIN = 130;
+  const PIPE_SPEED_MAX = 180;
+  const GROUND_H = 50;
+  const GROUND_Y = H - GROUND_H;
+
+  container.innerHTML = `
+    <div style="position:relative;display:flex;flex-direction:column;align-items:center;width:100%;gap:6px;">
+      <div style="width:100%;max-width:360px;">
+        <canvas id="flappy-canvas" width="${W}" height="${H}"
+          style="width:100%;height:auto;aspect-ratio:${W}/${H};display:block;border-radius:12px;background:#0a0a1e;touch-action:none;"></canvas>
+      </div>
+      <div id="flappy-status" style="font-size:14px;color:#baca44;text-align:center;min-height:20px;padding:0 8px;">Тапните, чтобы начать</div>
+      <button class="ad-btn" onclick="flappy_adReward()">📺 +50 монет за рекламу</button>
+
+      <div id="flappy-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:100;padding:20px;">
+        <div id="flappy-over-text" style="font-size:22px;font-weight:700;">💥 Конец игры</div>
+        <div id="flappy-over-score" style="font-size:16px;opacity:0.85;"></div>
+        <button id="flappy-continue-btn" style="padding:14px 28px;background:linear-gradient(135deg,#ff5722,#e64a19);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">📺 Продолжить</button>
+        <button id="flappy-restart-btn" style="padding:14px 28px;background:#4caf50;border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">🔄 Новая игра</button>
+      </div>
+    </div>
+  `;
+
+  const canvas = document.getElementById('flappy-canvas');
+  const ctx = canvas.getContext('2d');
+  const statusEl = document.getElementById('flappy-status');
+  const overlay = document.getElementById('flappy-overlay');
+  const overText = document.getElementById('flappy-over-text');
+  const overScore = document.getElementById('flappy-over-score');
+  const continueBtn = document.getElementById('flappy-continue-btn');
+  const restartBtn = document.getElementById('flappy-restart-btn');
+
+  let bird, pipes, score, best, gameState, lastTime, spawnAcc, pipeSpeed, crystalsCount, freeContinue;
+
+  best = parseInt(localStorage.getItem('bestFlappy') || '0');
+
+  function reset(full) {
+    bird = { y: H / 2, vy: 0, rotation: 0 };
+    pipes = [];
+    spawnAcc = 0;
+    pipeSpeed = PIPE_SPEED_MIN;
+    gameState = 'ready';
+    crystalsCount = 0;
+    lastTime = 0;
+    if (full) {
+      score = 0;
+      freeContinue = true;
+    }
+    statusEl.textContent = 'Тапните, чтобы начать полёт';
+    overlay.style.display = 'none';
+  }
+
+  function tap(e) {
+    if (e) e.preventDefault();
+    if (gameState === 'ready') {
+      gameState = 'playing';
+      bird.vy = JUMP;
+      statusEl.textContent = '';
+    } else if (gameState === 'playing') {
+      bird.vy = JUMP;
+    }
+  }
+
+  canvas.addEventListener('touchstart', tap, { passive: false });
+  canvas.addEventListener('mousedown', tap);
+
+  function loop(now) {
+    if (lastTime === 0) lastTime = now;
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  function update(dt) {
+    if (gameState === 'ready') {
+      bird.y = H / 2 + Math.sin(performance.now() / 300) * 6;
+      bird.rotation = 0;
+      return;
+    }
+
+    if (gameState === 'over') {
+      if (bird.y < GROUND_Y - BIRD_R) {
+        bird.vy = Math.min(bird.vy + GRAVITY * dt, TERMINAL);
+        bird.y += bird.vy * dt;
+        bird.rotation = Math.min(1.5, bird.rotation + 3 * dt);
+      } else {
+        bird.y = GROUND_Y - BIRD_R;
+        bird.vy = 0;
+      }
+      return;
+    }
+
+    bird.vy = Math.min(bird.vy + GRAVITY * dt, TERMINAL);
+    bird.y += bird.vy * dt;
+
+    if (bird.vy < 0) {
+      bird.rotation = Math.max(-0.5, bird.vy / 1000);
+    } else {
+      bird.rotation = Math.min(1.4, bird.vy / 500);
+    }
+
+    if (bird.y < BIRD_R) {
+      bird.y = BIRD_R;
+      bird.vy = 0;
+    }
+
+    if (bird.y >= GROUND_Y - BIRD_R) {
+      bird.y = GROUND_Y - BIRD_R;
+      gameOver();
+      return;
+    }
+
+    pipeSpeed = Math.min(PIPE_SPEED_MAX, PIPE_SPEED_MIN + score * 1.5);
+
+    spawnAcc += dt;
+    const spawnInterval = PIPE_SPACING / pipeSpeed;
+    if (spawnAcc >= spawnInterval) {
+      spawnAcc -= spawnInterval;
+      const minTop = 100;
+      const maxTop = GROUND_Y - PIPE_GAP - 100;
+      const topH = minTop + Math.random() * (maxTop - minTop);
+      pipes.push({
+        x: W + 20,
+        topH: topH,
+        bottomY: topH + PIPE_GAP,
+        scored: false,
+        hasCrystal: Math.random() < 0.4,
+        crystalTaken: false
+      });
+    }
+
+    for (let i = pipes.length - 1; i >= 0; i--) {
+      const p = pipes[i];
+      p.x -= pipeSpeed * dt;
+
+      if (!p.scored && p.x + PIPE_W < BIRD_X) {
+        p.scored = true;
+        score++;
+        if (score > best) {
+          best = score;
+          localStorage.setItem('bestFlappy', best);
+        }
+      }
+
+      if (BIRD_X + BIRD_R > p.x && BIRD_X - BIRD_R < p.x + PIPE_W) {
+        if (bird.y - BIRD_R < p.topH || bird.y + BIRD_R > p.bottomY) {
+          gameOver();
+          return;
+        }
+      }
+
+      if (p.hasCrystal && !p.crystalTaken) {
+        const cx = p.x + PIPE_W / 2;
+        const cy = p.topH + PIPE_GAP / 2;
+        const dx = BIRD_X - cx;
+        const dy = bird.y - cy;
+        if (Math.sqrt(dx * dx + dy * dy) < BIRD_R + 12) {
+          p.crystalTaken = true;
+          crystalsCount += 5;
+        }
+      }
+
+      if (p.x + PIPE_W < 0) pipes.splice(i, 1);
+    }
+  }
+
+  function gameOver() {
+    gameState = 'over';
+    if (crystalsCount > 0) {
+      const toSend = Math.min(crystalsCount, 200);
+      api('/api/game/reward', { amount: toSend }).then(j => {
+        if (j.coins !== undefined) { state.coins = j.coins; updateCoinViews(); }
+      });
+    }
+    overText.textContent = '💥 Конец игры';
+    overScore.textContent = `Счёт: ${score} · Рекорд: ${best}`;
+    overlay.style.display = 'flex';
+    continueBtn.textContent = freeContinue ? '🎁 Продолжить (бесплатно)' : '📺 Продолжить (реклама)';
+  }
+
+  function continueGame() {
+    pipes = [];
+    bird = { y: H / 2, vy: JUMP, rotation: 0 };
+    crystalsCount = 0;
+    gameState = 'playing';
+    spawnAcc = 0;
+    overlay.style.display = 'none';
+    statusEl.textContent = '';
+  }
+
+  continueBtn.onclick = async () => {
+    if (freeContinue) {
+      freeContinue = false;
+      continueGame();
+    } else {
+      await showAdRewarded(50, 'Продолжить полёт');
+      continueGame();
+    }
+  };
+
+  restartBtn.onclick = () => reset(true);
+
+  function render() {
+    ctx.fillStyle = '#0a0a1e';
+    ctx.fillRect(0, 0, W, H);
+
+    for (let i = 0; i < 60; i++) {
+      const sx = (i * 67 + 13) % W;
+      const sy = (i * 131 + 7) % GROUND_Y;
+      ctx.globalAlpha = 0.3 + (i % 3) * 0.25;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+
+    for (const p of pipes) {
+      ctx.fillStyle = '#2a2a4a';
+      ctx.fillRect(p.x, 0, PIPE_W, p.topH);
+      ctx.fillStyle = '#3a3a5a';
+      ctx.fillRect(p.x - 4, p.topH - 20, PIPE_W + 8, 20);
+      ctx.strokeStyle = '#7c4dff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(p.x, 0, PIPE_W, p.topH);
+      ctx.strokeRect(p.x - 4, p.topH - 20, PIPE_W + 8, 20);
+
+      ctx.fillStyle = '#2a2a4a';
+      ctx.fillRect(p.x, p.bottomY, PIPE_W, GROUND_Y - p.bottomY);
+      ctx.fillStyle = '#3a3a5a';
+      ctx.fillRect(p.x - 4, p.bottomY, PIPE_W + 8, 20);
+      ctx.strokeStyle = '#7c4dff';
+      ctx.strokeRect(p.x, p.bottomY, PIPE_W, GROUND_Y - p.bottomY);
+      ctx.strokeRect(p.x - 4, p.bottomY, PIPE_W + 8, 20);
+
+      if (p.hasCrystal && !p.crystalTaken) {
+        const cx = p.x + PIPE_W / 2;
+        const cy = p.topH + PIPE_GAP / 2;
+        const sc = 1 + Math.sin(performance.now() / 300) * 0.1;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(sc, sc);
+        const grd = ctx.createRadialGradient(0, 0, 0, 0, 0, 20);
+        grd.addColorStop(0, 'rgba(0,212,255,0.6)');
+        grd.addColorStop(1, 'rgba(0,212,255,0)');
+        ctx.fillStyle = grd;
+        ctx.fillRect(-20, -20, 40, 40);
+        ctx.fillStyle = '#00d4ff';
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.lineTo(8, 0);
+        ctx.lineTo(0, 10);
+        ctx.lineTo(-8, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    ctx.fillStyle = '#1a1a3a';
+    ctx.fillRect(0, GROUND_Y, W, GROUND_H);
+    ctx.fillStyle = '#2a2a5a';
+    ctx.fillRect(0, GROUND_Y, W, 4);
+
+    ctx.save();
+    ctx.translate(BIRD_X, bird.y);
+    ctx.rotate(bird.rotation);
+    ctx.fillStyle = '#ff6b35';
+    ctx.beginPath();
+    ctx.arc(0, 0, BIRD_R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7c4dff';
+    ctx.beginPath();
+    ctx.arc(0, 0, BIRD_R, -Math.PI / 2, Math.PI / 2);
+    ctx.fill();
+    ctx.fillStyle = '#9c6dff';
+    ctx.beginPath();
+    ctx.arc(0, -4, BIRD_R - 4, -Math.PI / 2, 0);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(5, -2, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(6, -2, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(-4, 4, 8, 2);
+    ctx.restore();
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 36px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 4;
+    ctx.fillText(score, W / 2, 70);
+    ctx.shadowBlur = 0;
+
+    ctx.font = 'bold 14px -apple-system, sans-serif';
+    ctx.fillStyle = '#ffd54f';
+    ctx.fillText(`Рекорд: ${best}`, W / 2, 95);
+
+    if (crystalsCount > 0) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#00d4ff';
+      ctx.fillText(`💎 ${crystalsCount}`, 10, 30);
+    }
+  }
+
+  reset(true);
+  requestAnimationFrame(loop);
+
+  window.flappy_adReward = async () => {
+    await showAdRewarded(50, 'Смотреть рекламу — +50 монет');
+  };
+
+  gameCleanup = () => {
+    delete window.flappy_adReward;
+    const hud = document.querySelector('.game-hud');
+    if (hud) hud.style.display = 'flex';
   };
 }
 
