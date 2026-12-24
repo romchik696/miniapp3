@@ -436,15 +436,46 @@ window.flappyAdReward = async function() {
   await showAdRewarded(50, 'Смотреть рекламу — +50 монет');
 };
 
+// ========== СПРАЙТ ПТИЦЫ (как на референсе) ==========
+// 17×12 пикселей:
+// Y — жёлтый, D — тёмно-жёлтый, W — белый, O — оранжевый, K — чёрный
+const BIRD_SPRITE = [
+  '.....KKKKKK......',
+  '....KYYYYYYK.....',
+  '...KYYYYYYWWK....',
+  '..KYYYYYYKWKWK...',
+  '..KYYYYYYKWWWK...',
+  '.KKYYYYYYYKKKK...',
+  '.KWWYYYYYYYYYYK..',
+  '.KWWWYYYYYYYOOOK.',
+  '.KWWYYKKKYYYOKOK.',
+  '..KYYYYYYYYKOOOK.',
+  '...KKYYYYKKKOOOK.',
+  '.....KKKK...KKK..'
+];
+
+const SPRITE_COLORS = {
+  'Y': '#f8d800',   // жёлтый
+  'D': '#e6b800',   // тёмно-жёлтый
+  'W': '#ffffff',   // белый
+  'O': '#ff6b1a',   // оранжевый
+  'K': '#000000'    // чёрный
+};
+
 // ========== СКИНЫ ==========
 const SKINS = {
   birds: [
-    { id: 'red',    name: 'Красная',    price: 0,   body: '#e94b3c', wing: '#a93226', beak: '#ffb100' },
-    { id: 'yellow', name: 'Жёлтая',     price: 50,  body: '#f8d800', wing: '#c4a800', beak: '#ff8c00' },
-    { id: 'blue',   name: 'Синяя',      price: 100, body: '#4a90e2', wing: '#2f6fb8', beak: '#ffb100' },
-    { id: 'green',  name: 'Зелёная',    price: 150, body: '#5cb85c', wing: '#3d8b3d', beak: '#ffb100' },
-    { id: 'purple', name: 'Фиолетовая', price: 200, body: '#9b59b6', wing: '#7a3b94', beak: '#ffb100' },
-    { id: 'gold',   name: 'Золотая',    price: 500, body: '#ffd700', wing: '#d4a017', beak: '#ff8c00' },
+    { id: 'red',    name: 'Классика',   price: 0,   sprite: BIRD_SPRITE, colors: SPRITE_COLORS },
+    { id: 'yellow', name: 'Жёлтая',     price: 50,  sprite: BIRD_SPRITE, colors: {
+        'Y': '#ffe600', 'D': '#ccb800', 'W': '#ffffff', 'O': '#ff8c00', 'K': '#000000' } },
+    { id: 'blue',   name: 'Синяя',      price: 100, sprite: BIRD_SPRITE, colors: {
+        'Y': '#4a90e2', 'D': '#2f6fb8', 'W': '#ffffff', 'O': '#ffb100', 'K': '#000000' } },
+    { id: 'green',  name: 'Зелёная',    price: 150, sprite: BIRD_SPRITE, colors: {
+        'Y': '#5cb85c', 'D': '#3d8b3d', 'W': '#ffffff', 'O': '#ffb100', 'K': '#000000' } },
+    { id: 'purple', name: 'Фиолетовая', price: 200, sprite: BIRD_SPRITE, colors: {
+        'Y': '#9b59b6', 'D': '#7a3b94', 'W': '#ffffff', 'O': '#ffb100', 'K': '#000000' } },
+    { id: 'gold',   name: 'Золотая',    price: 500, sprite: BIRD_SPRITE, colors: {
+        'Y': '#ffd700', 'D': '#d4a017', 'W': '#ffffff', 'O': '#ff8c00', 'K': '#000000' } },
   ],
   pipes: [
     { id: 'green',  name: 'Зелёные',     price: 0,   colors: { dark: '#4a9a2d', mid: '#73bf2e', light: '#9ce659', stroke: '#2d5e1a' } },
@@ -464,97 +495,56 @@ function getOwned(kind) {
     return SKINS[kind].filter(s => s.price === 0).map(s => s.id);
   }
 }
+function setOwned(kind, arr) { localStorage.setItem('flappy_owned_' + kind, JSON.stringify(arr)); }
+function getEquipped(kind) { return localStorage.getItem('flappy_equipped_' + kind) || SKINS[kind][0].id; }
+function setEquipped(kind, id) { localStorage.setItem('flappy_equipped_' + kind, id); }
+function findSkin(kind, id) { return SKINS[kind].find(s => s.id === id) || SKINS[kind][0]; }
 
-function setOwned(kind, arr) {
-  localStorage.setItem('flappy_owned_' + kind, JSON.stringify(arr));
-}
-
-function getEquipped(kind) {
-  return localStorage.getItem('flappy_equipped_' + kind) || SKINS[kind][0].id;
-}
-
-function setEquipped(kind, id) {
-  localStorage.setItem('flappy_equipped_' + kind, id);
-}
-
-function findSkin(kind, id) {
-  return SKINS[kind].find(s => s.id === id) || SKINS[kind][0];
-}
-
-// ========== ПРЕВЬЮ СКИНОВ ==========
+// ========== ПРЕВЬЮ ==========
 function drawBirdPreview(canvas, skin) {
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
-  ctx.imageSmoothingEnabled = false;
 
-  const cx = W / 2, cy = H / 2;
-  const scale = 3;
+  const px = 3;
+  const spriteW = 17 * px;
+  const spriteH = 12 * px;
+  const offsetX = (W - spriteW) / 2;
+  const offsetY = (H - spriteH) / 2;
 
-  // Тело
-  ctx.fillStyle = skin.body;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 11, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#000';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  // Крыло
-  ctx.fillStyle = skin.wing;
-  ctx.beginPath();
-  ctx.ellipse(cx - 4, cy + 2, 6, 3.5, -0.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Глаз
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  ctx.arc(cx + 4, cy - 3, 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#000';
-  ctx.beginPath();
-  ctx.arc(cx + 5, cy - 3, 2, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Клюв
-  ctx.fillStyle = skin.beak;
-  ctx.beginPath();
-  ctx.moveTo(cx + 8, cy - 1);
-  ctx.lineTo(cx + 15, cy + 1);
-  ctx.lineTo(cx + 8, cy + 4);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  for (let row = 0; row < skin.sprite.length; row++) {
+    for (let col = 0; col < 17; col++) {
+      const ch = skin.sprite[row][col];
+      if (ch === '.') continue;
+      ctx.fillStyle = skin.colors[ch] || '#000';
+      ctx.fillRect(offsetX + col * px, offsetY + row * px, px, px);
+    }
+  }
 }
 
 function drawPipePreview(canvas, skin) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
-
   const c = skin.colors;
-  const pipeW = 28;
-  const capH = 14;
-  const capW = pipeW + 6;
-  const x = (W - pipeW) / 2;
-  const capX = (W - capW) / 2;
 
-  // Тело трубы
+  const pipeW = 28, capH = 14, capW = pipeW + 6;
+  const x = (W - pipeW) / 2, capX = (W - capW) / 2;
+
   const grad = ctx.createLinearGradient(x, 0, x + pipeW, 0);
   grad.addColorStop(0, c.dark);
   grad.addColorStop(0.25, c.mid);
   grad.addColorStop(0.5, c.light);
   grad.addColorStop(0.75, c.mid);
   grad.addColorStop(1, c.dark);
+
   ctx.fillStyle = grad;
   ctx.fillRect(x, capH, pipeW, H - capH);
   ctx.strokeStyle = c.stroke;
   ctx.lineWidth = 2;
   ctx.strokeRect(x, capH, pipeW, H - capH);
 
-  // Шляпка
   ctx.fillStyle = grad;
   ctx.fillRect(capX, 0, capW, capH);
   ctx.strokeRect(capX, 0, capW, capH);
@@ -567,11 +557,9 @@ function openShop() {
   document.getElementById('shopModal').classList.add('show');
   switchShopTab(shopTab);
 }
-
 function closeShop() {
   document.getElementById('shopModal').classList.remove('show');
 }
-
 function switchShopTab(tab) {
   shopTab = tab;
   document.getElementById('tabBirds').classList.toggle('active', tab === 'birds');
@@ -598,11 +586,8 @@ function renderShop() {
     preview.appendChild(canvas);
     item.appendChild(preview);
 
-    if (shopTab === 'birds') {
-      drawBirdPreview(canvas, skin);
-    } else {
-      drawPipePreview(canvas, skin);
-    }
+    if (shopTab === 'birds') drawBirdPreview(canvas, skin);
+    else drawPipePreview(canvas, skin);
 
     const name = document.createElement('div');
     name.className = 'skin-name';
@@ -678,21 +663,6 @@ function equipSkin(kind, id) {
   const BIRD_X = 60;
   const BIRD_W = 34, BIRD_H = 24;
 
-  const BIRD_SPRITE = [
-    '.....RRRRRR......',
-    '....RRRRRRRR.....',
-    '...RRRRRRRRRR....',
-    '..RRRRRRRRRRRR...',
-    '..RRRRRRRWWWRRR..',
-    '..RRRRRRRWBWRRR..',
-    '..RRRRRRRWWWRRR..',
-    '..RRRRRRRRRRRR...',
-    '...RRRRRRRRRR....',
-    '....RRRRRRRR.....',
-    '.....RRRRRR......',
-    '.................'
-  ];
-
   const GRAVITY = 1300;
   const JUMP = -420;
   const TERMINAL = 700;
@@ -715,503 +685,4 @@ function equipSkin(kind, id) {
       clouds.push({
         x: Math.random() * W,
         y: 40 + Math.random() * 150,
-        scale: 0.6 + Math.random() * 0.7,
-        speed: 6 + Math.random() * 8
-      });
-    }
-  }
-
-  function reset(full) {
-    bird = { y: H / 2, vy: 0, rotation: 0 };
-    pipes = [];
-    spawnAcc = 0;
-    pipeSpeed = PIPE_SPEED_MIN;
-    gameState = 'ready';
-    groundOffset = 0;
-    lastTime = 0;
-    deathRotation = 0;
-    if (full) {
-      score = 0;
-      freeContinue = true;
-    }
-    document.getElementById('overlay').classList.remove('show');
-  }
-
-  function tap(e) {
-    if (e) e.preventDefault();
-    if (gameState === 'ready') {
-      gameState = 'playing';
-      bird.vy = JUMP;
-    } else if (gameState === 'playing') {
-      bird.vy = JUMP;
-    }
-  }
-
-  canvas.addEventListener('touchstart', tap, { passive: false });
-  canvas.addEventListener('mousedown', tap);
-
-  function loop(now) {
-    if (lastTime === 0) lastTime = now;
-    const dt = Math.min((now - lastTime) / 1000, 0.05);
-    lastTime = now;
-    update(dt);
-    render();
-    requestAnimationFrame(loop);
-  }
-
-  function update(dt) {
-    if (gameState === 'ready') {
-      bird.y = H / 2 + Math.sin(performance.now() / 300) * 5;
-      bird.rotation = 0;
-      return;
-    }
-
-    if (gameState === 'over') {
-      if (bird.y < GROUND_Y - BIRD_H / 2) {
-        bird.vy = Math.min(bird.vy + GRAVITY * dt, TERMINAL);
-        bird.y += bird.vy * dt;
-        deathRotation = Math.min(Math.PI / 2, deathRotation + 6 * dt);
-      } else {
-        bird.y = GROUND_Y - BIRD_H / 2;
-        bird.vy = 0;
-      }
-      return;
-    }
-
-    bird.vy = Math.min(bird.vy + GRAVITY * dt, TERMINAL);
-    bird.y += bird.vy * dt;
-
-    if (bird.vy < 0) bird.rotation = Math.max(-0.5, bird.vy / 700);
-    else bird.rotation = Math.min(1.5, bird.vy / 400);
-
-    if (bird.y < BIRD_H / 2) {
-      bird.y = BIRD_H / 2;
-      bird.vy = 0;
-    }
-
-    if (bird.y >= GROUND_Y - BIRD_H / 2) {
-      bird.y = GROUND_Y - BIRD_H / 2;
-      gameOver();
-      return;
-    }
-
-    pipeSpeed = Math.min(PIPE_SPEED_MAX, PIPE_SPEED_MIN + score * 1.2);
-    groundOffset = (groundOffset + pipeSpeed * dt) % 24;
-
-    spawnAcc += dt;
-    const spawnInterval = PIPE_SPACING / pipeSpeed;
-    if (spawnAcc >= spawnInterval) {
-      spawnAcc -= spawnInterval;
-      const minTop = 80;
-      const maxTop = GROUND_Y - PIPE_GAP - 80;
-      const topH = minTop + Math.random() * (maxTop - minTop);
-      pipes.push({
-        x: W + 20,
-        topH: topH,
-        bottomY: topH + PIPE_GAP,
-        scored: false
-      });
-    }
-
-    for (let i = pipes.length - 1; i >= 0; i--) {
-      const p = pipes[i];
-      p.x -= pipeSpeed * dt;
-
-      if (!p.scored && p.x + PIPE_W < BIRD_X) {
-        p.scored = true;
-        score++;
-        if (score > best) {
-          best = score;
-          localStorage.setItem('bestFlappy', best);
-          document.getElementById('bestScore').innerText = best;
-        }
-      }
-
-      if (BIRD_X + BIRD_W / 2 > p.x && BIRD_X - BIRD_W / 2 < p.x + PIPE_W) {
-        if (bird.y - BIRD_H / 2 < p.topH || bird.y + BIRD_H / 2 > p.bottomY) {
-          gameOver();
-          return;
-        }
-      }
-
-      if (p.x + PIPE_W < 0) pipes.splice(i, 1);
-    }
-
-    for (const c of clouds) {
-      c.x -= c.speed * dt;
-      if (c.x < -80) {
-        c.x = W + 80;
-        c.y = 40 + Math.random() * 150;
-      }
-    }
-  }
-
-  function gameOver() {
-    gameState = 'over';
-    document.getElementById('overScore').innerText = score;
-    document.getElementById('overBest').innerText = best;
-
-    const medalEl = document.getElementById('medal');
-    medalEl.className = 'go-medal';
-    medalEl.innerText = '';
-    if (score >= 40) { medalEl.classList.add('platinum'); medalEl.innerText = '🏆'; }
-    else if (score >= 30) { medalEl.classList.add('gold'); medalEl.innerText = '🥇'; }
-    else if (score >= 20) { medalEl.classList.add('silver'); medalEl.innerText = '🥈'; }
-    else if (score >= 10) { medalEl.classList.add('bronze'); medalEl.innerText = '🥉'; }
-    else { medalEl.classList.add('none'); }
-
-    const cb = document.getElementById('continueBtn');
-    cb.innerText = freeContinue ? 'CONTINUE (FREE)' : 'CONTINUE (AD)';
-    document.getElementById('overlay').classList.add('show');
-  }
-
-  window.continueGame = async function() {
-    if (freeContinue) {
-      freeContinue = false;
-    } else {
-      const ok = await showAdRewarded(50, 'Продолжить полёт');
-      if (!ok) return;
-    }
-    pipes = [];
-    bird = { y: H / 2, vy: JUMP, rotation: 0 };
-    gameState = 'playing';
-    spawnAcc = 0;
-    deathRotation = 0;
-    document.getElementById('overlay').classList.remove('show');
-  };
-
-  window.restartGame = function() {
-    reset(true);
-  };
-
-  // ========== ОТРИСОВКА ==========
-  function render() {
-    const birdSkin = findSkin('birds', getEquipped('birds'));
-    const pipeSkin = findSkin('pipes', getEquipped('pipes'));
-
-    // 1. Небо
-    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    sky.addColorStop(0, '#4ec0ca');
-    sky.addColorStop(1, '#a4e4e8');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
-
-    // 2. Облака
-    for (const c of clouds) drawCloud(c.x, c.y, c.scale);
-
-    // 3. Город
-    drawCity();
-
-    // 4. Кусты
-    drawBushes();
-
-    // 5. Земля
-    drawGround(groundOffset);
-
-    // 6. Трубы
-    for (const p of pipes) drawPipe(p.x, p.topH, p.bottomY, pipeSkin);
-
-    // 7. Птица
-    drawBird(birdSkin);
-
-    // 8. Счёт
-    if (gameState === 'playing' || gameState === 'over') drawScore();
-
-    // 9. Ready
-    if (gameState === 'ready') drawReady();
-  }
-
-  function drawCloud(x, y, scale) {
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.ellipse(x, y, 30 * scale, 12 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(x + 20 * scale, y - 5 * scale, 22 * scale, 11 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(x - 18 * scale, y - 3 * scale, 16 * scale, 9 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  function drawCity() {
-    // Город расположен над кустами
-    const cityBottom = GROUND_Y - 30;
-    ctx.fillStyle = '#d7f0c8';
-
-    const buildings = [
-      { x: 0, w: 26, h: 30 },
-      { x: 30, w: 20, h: 42 },
-      { x: 56, w: 24, h: 26 },
-      { x: 86, w: 18, h: 38 },
-      { x: 108, w: 28, h: 32 },
-      { x: 140, w: 20, h: 44 },
-      { x: 164, w: 24, h: 28 },
-      { x: 192, w: 20, h: 36 },
-      { x: 216, w: 26, h: 30 },
-      { x: 246, w: 18, h: 40 },
-      { x: 268, w: 24, h: 28 }
-    ];
-    for (const b of buildings) {
-      ctx.fillRect(b.x, cityBottom - b.h, b.w, b.h);
-    }
-
-    // Окна
-    ctx.fillStyle = '#a8d89a';
-    for (const b of buildings) {
-      for (let yy = cityBottom - b.h + 6; yy < cityBottom - 4; yy += 8) {
-        for (let xx = b.x + 4; xx < b.x + b.w - 4; xx += 7) {
-          ctx.fillRect(xx, yy, 3, 3);
-        }
-      }
-    }
-  }
-
-  function drawBushes() {
-    const bushBottom = GROUND_Y;
-    ctx.fillStyle = '#5ca82f';
-
-    for (let x = 0; x < W + 40; x += 34) {
-      ctx.beginPath();
-      ctx.arc(x + 10, bushBottom - 8, 14, Math.PI, 0);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x + 26, bushBottom - 4, 11, Math.PI, 0);
-      ctx.fill();
-    }
-
-    // Светлые блики
-    ctx.fillStyle = '#7ac74f';
-    for (let x = 0; x < W + 40; x += 34) {
-      ctx.beginPath();
-      ctx.arc(x + 8, bushBottom - 12, 6, Math.PI, 0);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x + 24, bushBottom - 8, 4, Math.PI, 0);
-      ctx.fill();
-    }
-  }
-
-  function drawGround(offset) {
-    // Трава
-    ctx.fillStyle = '#73bf2e';
-    ctx.fillRect(0, GROUND_Y, W, 14);
-
-    // Зубчики
-    ctx.fillStyle = '#8ed86c';
-    for (let x = 0; x < W; x += 4) {
-      ctx.fillRect(x, GROUND_Y, 2, 3);
-    }
-
-    // Тёмная кайма
-    ctx.fillStyle = '#3a7d2a';
-    ctx.fillRect(0, GROUND_Y + 14, W, 2);
-
-    // Песок
-    ctx.fillStyle = '#ded895';
-    ctx.fillRect(0, GROUND_Y + 16, W, GROUND_H - 16);
-
-    // Диагональные полосы
-    ctx.fillStyle = '#c9c266';
-    const stripeW = 12;
-    for (let x = -offset - 30; x < W + 40; x += 24) {
-      ctx.beginPath();
-      ctx.moveTo(x, GROUND_Y + 16);
-      ctx.lineTo(x + stripeW, GROUND_Y + 16);
-      ctx.lineTo(x + stripeW - 22, H);
-      ctx.lineTo(x - 22, H);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-
-  function drawPipe(x, topH, bottomY, skin) {
-    const c = skin.colors;
-
-    const drawBody = (bx, by, bw, bh) => {
-      const grad = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-      grad.addColorStop(0, c.dark);
-      grad.addColorStop(0.2, c.mid);
-      grad.addColorStop(0.5, c.light);
-      grad.addColorStop(0.8, c.mid);
-      grad.addColorStop(1, c.dark);
-
-      ctx.fillStyle = grad;
-      ctx.fillRect(bx, by, bw, bh);
-
-      ctx.strokeStyle = c.stroke;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
-    };
-
-    // Верхняя труба
-    if (topH > CAP_H) {
-      drawBody(x + CAP_EXTRA, 0, PIPE_W - CAP_EXTRA * 2, topH - CAP_H);
-    }
-    drawBody(x, topH - CAP_H, PIPE_W, CAP_H);
-
-    // Нижняя труба
-    drawBody(x, bottomY, PIPE_W, CAP_H);
-    if (GROUND_Y - bottomY > CAP_H) {
-      drawBody(x + CAP_EXTRA, bottomY + CAP_H, PIPE_W - CAP_EXTRA * 2, GROUND_Y - bottomY - CAP_H);
-    }
-  }
-
-  function drawBird(skin) {
-    ctx.save();
-    ctx.translate(BIRD_X, bird.y);
-    ctx.rotate(bird.rotation + deathRotation);
-
-    // Хвост
-    ctx.fillStyle = skin.wing;
-    ctx.fillRect(-18, -4, 4, 8);
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(-18, -4, 4, 8);
-
-    // Крыло (анимированное)
-    const wingPhase = gameState === 'playing' ? Math.sin(performance.now() / 70) * 3 : 0;
-    ctx.fillStyle = skin.wing;
-    ctx.beginPath();
-    ctx.ellipse(-8, wingPhase, 9, 5, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Пиксельный спрайт тела
-    const px = 2;
-    const offsetX = -17;
-    const offsetY = -12;
-    const spriteColors = {
-      'R': skin.body,
-      'W': '#ffffff',
-      'B': '#000000'
-    };
-
-    // Обводка спрайта
-    const outlineOffsets = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
-    ctx.fillStyle = '#000000';
-    for (const [dx, dy] of outlineOffsets) {
-      for (let row = 0; row < BIRD_SPRITE.length; row++) {
-        for (let col = 0; col < 16; col++) {
-          if (BIRD_SPRITE[row][col] !== '.') {
-            ctx.fillRect(offsetX + col * px + dx, offsetY + row * px + dy, px, px);
-          }
-        }
-      }
-    }
-
-    // Основной спрайт
-    for (let row = 0; row < BIRD_SPRITE.length; row++) {
-      for (let col = 0; col < 16; col++) {
-        const ch = BIRD_SPRITE[row][col];
-        if (ch === '.') continue;
-        ctx.fillStyle = spriteColors[ch];
-        ctx.fillRect(offsetX + col * px, offsetY + row * px, px, px);
-      }
-    }
-
-    // Клюв
-    ctx.fillStyle = skin.beak;
-    ctx.beginPath();
-    ctx.moveTo(15, -4);
-    ctx.lineTo(24, 0);
-    ctx.lineTo(15, 4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // Деление клюва
-    ctx.strokeStyle = '#a85000';
-    ctx.beginPath();
-    ctx.moveTo(15, 0);
-    ctx.lineTo(23, 0);
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  // Пиксельные цифры 5×7
-  const DIGITS = [
-    ['01110','10001','10011','10101','11001','10001','01110'],
-    ['00100','01100','00100','00100','00100','00100','01110'],
-    ['01110','10001','00001','00010','00100','01000','11111'],
-    ['11111','00001','00001','01110','00001','00001','11111'],
-    ['00010','00110','01010','10010','11111','00010','00010'],
-    ['11111','10000','11110','00001','00001','10001','01110'],
-    ['00110','01000','10000','11110','10001','10001','01110'],
-    ['11111','00001','00010','00100','01000','01000','01000'],
-    ['01110','10001','10001','01110','10001','10001','01110'],
-    ['01110','10001','10001','01111','00001','00010','01100']
-  ];
-
-  function drawPixelDigit(digit, x, y, ps, color, outline) {
-    const bitmap = DIGITS[digit];
-    const offsets = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
-    for (const [dx, dy] of offsets) {
-      ctx.fillStyle = outline;
-      for (let row = 0; row < 7; row++) {
-        for (let col = 0; col < 5; col++) {
-          if (bitmap[row][col] === '1') {
-            ctx.fillRect(x + col * ps + dx, y + row * ps + dy, ps, ps);
-          }
-        }
-      }
-    }
-    ctx.fillStyle = color;
-    for (let row = 0; row < 7; row++) {
-      for (let col = 0; col < 5; col++) {
-        if (bitmap[row][col] === '1') {
-          ctx.fillRect(x + col * ps, y + row * ps, ps, ps);
-        }
-      }
-    }
-  }
-
-  function drawPixelNumber(num, centerX, topY, ps, color, outline) {
-    const str = String(num);
-    const charW = 5 * ps;
-    const spacing = 2 * ps;
-    const totalW = str.length * charW + (str.length - 1) * spacing;
-    let x = centerX - totalW / 2;
-    for (let i = 0; i < str.length; i++) {
-      const digit = parseInt(str[i]);
-      drawPixelDigit(digit, x, topY, ps, color, outline);
-      x += charW + spacing;
-    }
-  }
-
-  function drawScore() {
-    drawPixelNumber(score, W / 2, 40, 3, '#ffffff', '#000000');
-  }
-
-  function drawReady() {
-    ctx.font = 'bold 22px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = 5;
-    ctx.strokeText('GET READY', W / 2, 140);
-    ctx.fillStyle = '#ffe066';
-    ctx.fillText('GET READY', W / 2, 140);
-
-    ctx.font = 'bold 12px Arial, sans-serif';
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = 4;
-    ctx.strokeText('TAP TO START', W / 2, H / 2 + 80);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText('TAP TO START', W / 2, H / 2 + 80);
-  }
-
-  initClouds();
-  reset(true);
-  requestAnimationFrame(loop);
-})();
-
-// ========== Старт ==========
-refreshState();
-</script>
-</body>
-</html>
+        scale: 0.6
