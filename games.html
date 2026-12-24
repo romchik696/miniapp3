@@ -6,190 +6,124 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0; height: 100%; overflow: hidden;
-    font-family: -apple-system, Roboto, sans-serif;
-    background: #000; color: #fff;
-    user-select: none; -webkit-user-select: none;
-  }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: -apple-system, Roboto, sans-serif; background: #000; color: #fff;
+    user-select: none; -webkit-user-select: none; }
   #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
-  #hud {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 6px 10px; background: rgba(0,0,0,0.55);
-    font-size: 12px; font-weight: 700; flex-shrink: 0; gap: 6px;
-  }
-  #hud .stat {
-    display: flex; align-items: center; gap: 4px;
+  #hud { display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 10px; background: rgba(0,0,0,0.55); font-size: 12px;
+    font-weight: 700; flex-shrink: 0; gap: 6px; }
+  #hud .stat { display: flex; align-items: center; gap: 4px;
     background: rgba(255,255,255,0.15); padding: 4px 10px;
-    border-radius: 16px; flex: 1; justify-content: center;
-  }
+    border-radius: 16px; flex: 1; justify-content: center; }
   #hud .coins { color: #ffe066; }
   #hud .shop-btn { cursor: pointer; flex: 0 0 auto; padding: 4px 12px; }
-  #canvasWrap {
-    flex: 1; display: flex; align-items: center; justify-content: center;
-    background: #4ec0ca; min-height: 0; overflow: hidden;
-  }
+  #canvasWrap { flex: 1; display: flex; align-items: center; justify-content: center;
+    background: #4ec0ca; min-height: 0; overflow: hidden; }
   #canvas { display: block; image-rendering: pixelated; touch-action: none; }
-  #footer {
-    display: flex; gap: 6px; padding: 8px 10px;
-    background: rgba(0,0,0,0.55); flex-shrink: 0;
-  }
-  .btn {
-    flex: 1; padding: 10px 6px; border: none; border-radius: 8px;
-    font-size: 12px; font-weight: 700; cursor: pointer; color: #fff;
-  }
+  #footer { display: flex; gap: 6px; padding: 8px 10px;
+    background: rgba(0,0,0,0.55); flex-shrink: 0; }
+  .btn { flex: 1; padding: 10px 6px; border: none; border-radius: 8px;
+    font-size: 12px; font-weight: 700; cursor: pointer; color: #fff; }
   .btn-ad { background: linear-gradient(135deg, #ff5722, #e64a19); }
   .btn-daily { background: linear-gradient(135deg, #ff9800, #f57c00); }
   .btn-daily:disabled { opacity: 0.4; }
   .btn-exchange { background: linear-gradient(135deg, #4caf50, #388e3c); }
-  #overlay {
-    position: fixed; inset: 0; z-index: 100;
-    background: rgba(0,0,0,0.55);
-    display: none; flex-direction: column;
-    align-items: center; justify-content: center; padding: 20px;
-  }
+  #overlay { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.55);
+    display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
   #overlay.show { display: flex; }
-  .go-title {
-    font-weight: 900; font-size: 30px; color: #fff;
+  .go-title { font-weight: 900; font-size: 30px; color: #fff;
     text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
-    letter-spacing: 2px; margin-bottom: 20px; font-style: italic;
-  }
-  .go-panel {
-    background: #ded895; border: 3px solid #4a9a2d;
-    border-radius: 6px; padding: 14px 20px;
-    display: flex; align-items: center; gap: 14px;
-    box-shadow: 0 4px 0 #2d5e1a;
-  }
-  .go-medal {
-    width: 58px; height: 58px; border-radius: 50%;
+    letter-spacing: 2px; margin-bottom: 20px; font-style: italic; }
+  .go-panel { background: #ded895; border: 3px solid #4a9a2d; border-radius: 6px;
+    padding: 14px 20px; display: flex; align-items: center; gap: 14px;
+    box-shadow: 0 4px 0 #2d5e1a; }
+  .go-medal { width: 58px; height: 58px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    font-size: 34px; flex-shrink: 0;
-    box-shadow: 0 2px 0 rgba(0,0,0,0.25);
-  }
+    font-size: 34px; flex-shrink: 0; box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
   .go-medal.none { background: transparent; box-shadow: none; }
   .go-medal.bronze { background: radial-gradient(circle, #d89060 40%, #8b4513 100%); }
   .go-medal.silver { background: radial-gradient(circle, #e0e0e0 40%, #808080 100%); }
   .go-medal.gold   { background: radial-gradient(circle, #ffe066 40%, #d4a017 100%); }
   .go-medal.platinum { background: radial-gradient(circle, #b0e0ff 40%, #4a90b8 100%); }
   .go-stats { display: flex; flex-direction: column; gap: 8px; color: #000; }
-  .go-stats .row {
-    display: flex; justify-content: space-between; align-items: center;
-    gap: 14px; font-size: 13px; font-weight: 700;
-  }
+  .go-stats .row { display: flex; justify-content: space-between; align-items: center;
+    gap: 14px; font-size: 13px; font-weight: 700; }
   .go-stats .label { color: #6b3a1a; font-size: 11px; }
   .go-stats .value { color: #000; font-size: 14px; }
-  .go-buttons {
-    margin-top: 20px; display: flex; flex-direction: column; gap: 10px;
-    width: 100%; max-width: 300px;
-  }
-  .go-btn {
-    padding: 12px 20px; border: none; border-radius: 10px;
-    font-size: 14px; font-weight: 700; color: #fff; cursor: pointer;
-  }
+  .go-buttons { margin-top: 20px; display: flex; flex-direction: column;
+    gap: 10px; width: 100%; max-width: 300px; }
+  .go-btn { padding: 12px 20px; border: none; border-radius: 10px;
+    font-size: 14px; font-weight: 700; color: #fff; cursor: pointer; }
   .go-btn.continue { background: linear-gradient(135deg, #ff5722, #e64a19); }
   .go-btn.restart { background: linear-gradient(135deg, #73bf2e, #4a9a2d); }
-  #shopModal, #exchangeModal, #adModal {
-    position: fixed; inset: 0; z-index: 110;
-    background: rgba(0,0,0,0.75);
-    display: none; align-items: center; justify-content: center; padding: 12px;
-  }
+  #shopModal, #exchangeModal, #adModal { position: fixed; inset: 0; z-index: 110;
+    background: rgba(0,0,0,0.75); display: none; align-items: center;
+    justify-content: center; padding: 12px; }
   #adModal { z-index: 120; background: rgba(0,0,0,0.85); }
   #shopModal.show, #exchangeModal.show, #adModal.show { display: flex; }
-  .shop-box {
-    background: #1a1530; border: 1px solid #3a2f55;
-    border-radius: 16px; width: 100%; max-width: 420px;
-    max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
-  }
-  .shop-header {
-    display: flex; align-items: center; gap: 8px;
-    padding: 12px 16px; border-bottom: 1px solid #3a2f55;
-  }
+  .shop-box { background: #1a1530; border: 1px solid #3a2f55; border-radius: 16px;
+    width: 100%; max-width: 420px; max-height: 90vh; display: flex;
+    flex-direction: column; overflow: hidden; }
+  .shop-header { display: flex; align-items: center; gap: 8px;
+    padding: 12px 16px; border-bottom: 1px solid #3a2f55; }
   .shop-header h2 { margin: 0; font-size: 16px; flex: 1; }
   .shop-coins { font-size: 13px; color: #ffe066; font-weight: 700; }
-  .shop-close {
-    background: rgba(255,255,255,0.1); border: none; color: #fff;
+  .shop-close { background: rgba(255,255,255,0.1); border: none; color: #fff;
     width: 30px; height: 30px; border-radius: 50%; font-size: 16px;
-    cursor: pointer; flex-shrink: 0;
-  }
-  .shop-tabs { display: flex; padding: 8px 12px; gap: 8px; border-bottom: 1px solid #3a2f55; }
-  .shop-tab {
-    flex: 1; padding: 10px; border: none; border-radius: 10px;
-    background: rgba(255,255,255,0.08); color: #fff;
-    font-size: 13px; font-weight: 700; cursor: pointer;
-  }
+    cursor: pointer; flex-shrink: 0; }
+  .shop-tabs { display: flex; padding: 8px 12px; gap: 8px;
+    border-bottom: 1px solid #3a2f55; }
+  .shop-tab { flex: 1; padding: 10px; border: none; border-radius: 10px;
+    background: rgba(255,255,255,0.08); color: #fff; font-size: 13px;
+    font-weight: 700; cursor: pointer; }
   .shop-tab.active { background: linear-gradient(135deg, #7c4dff, #5e35b1); }
-  .shop-grid {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-    padding: 12px; overflow-y: auto; flex: 1;
-  }
-  .skin-item {
-    background: rgba(255,255,255,0.05); border: 2px solid #3a2f55;
-    border-radius: 12px; padding: 10px; text-align: center;
-    display: flex; flex-direction: column; align-items: center; gap: 6px;
-  }
+  .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    padding: 12px; overflow-y: auto; flex: 1; }
+  .skin-item { background: rgba(255,255,255,0.05); border: 2px solid #3a2f55;
+    border-radius: 12px; padding: 10px; text-align: center; display: flex;
+    flex-direction: column; align-items: center; gap: 6px; }
   .skin-item.equipped { border-color: #4caf50; background: rgba(76,175,80,0.15); }
-  .skin-preview {
-    width: 70px; height: 70px;
-    background: rgba(0,0,0,0.25); border-radius: 8px;
-    display: flex; align-items: center; justify-content: center;
-  }
+  .skin-preview { width: 70px; height: 70px; background: rgba(0,0,0,0.25);
+    border-radius: 8px; display: flex; align-items: center; justify-content: center; }
   .skin-preview canvas { display: block; image-rendering: pixelated; }
   .skin-name { font-size: 13px; font-weight: 700; }
   .skin-price { font-size: 12px; color: #ffe066; font-weight: 700; }
-  .skin-btn {
-    padding: 8px 14px; border: none; border-radius: 8px;
-    font-size: 12px; font-weight: 700; cursor: pointer; color: #fff; width: 100%;
-  }
+  .skin-btn { padding: 8px 14px; border: none; border-radius: 8px;
+    font-size: 12px; font-weight: 700; cursor: pointer; color: #fff; width: 100%; }
   .skin-btn.buy { background: linear-gradient(135deg, #4caf50, #388e3c); }
   .skin-btn.equip { background: linear-gradient(135deg, #ff5722, #e64a19); }
   .skin-btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .skin-btn.equipped-label { background: rgba(76,175,80,0.2); color: #4caf50; cursor: default; }
-  .exchange-box, .ad-box {
-    background: #1a1530; border: 1px solid #3a2f55;
-    border-radius: 16px; padding: 20px;
-    width: 100%; max-width: 320px; text-align: center;
-  }
+  .exchange-box, .ad-box { background: #1a1530; border: 1px solid #3a2f55;
+    border-radius: 16px; padding: 20px; width: 100%; max-width: 320px; text-align: center; }
   .exchange-box h3 { margin: 0 0 8px; font-size: 16px; }
   .exchange-box .hint { font-size: 12px; opacity: 0.7; margin-bottom: 14px; }
-  .exchange-box input {
-    width: 100%; padding: 14px; font-size: 16px;
-    background: #2a2140; color: #fff;
-    border: 1px solid #3a2f55; border-radius: 10px;
-    outline: none; text-align: center; margin-bottom: 12px;
-  }
+  .exchange-box input { width: 100%; padding: 14px; font-size: 16px;
+    background: #2a2140; color: #fff; border: 1px solid #3a2f55;
+    border-radius: 10px; outline: none; text-align: center; margin-bottom: 12px; }
   .exchange-box .row { display: flex; gap: 8px; }
-  .exchange-box .row button {
-    flex: 1; padding: 12px; border: none; border-radius: 10px;
-    font-size: 14px; font-weight: 700; cursor: pointer; color: #fff;
-  }
+  .exchange-box .row button { flex: 1; padding: 12px; border: none;
+    border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; color: #fff; }
   .exchange-box .row .ok { background: linear-gradient(135deg, #4caf50, #388e3c); }
   .exchange-box .row .cancel { background: #333; }
   .ad-box h2 { margin: 0 0 12px; font-size: 18px; }
-  .ad-placeholder {
-    background: linear-gradient(135deg, #2a1f4a, #1a1530);
-    height: 160px; border-radius: 12px;
-    display: flex; align-items: center; justify-content: center;
-    margin: 14px 0; font-size: 42px; color: #7c4dff;
-    border: 2px dashed #5a4b8a;
-  }
+  .ad-placeholder { background: linear-gradient(135deg, #2a1f4a, #1a1530);
+    height: 160px; border-radius: 12px; display: flex; align-items: center;
+    justify-content: center; margin: 14px 0; font-size: 42px; color: #7c4dff;
+    border: 2px dashed #5a4b8a; }
   .ad-timer { font-size: 14px; opacity: 0.85; margin-top: 6px; }
-  .ad-box button {
-    margin-top: 14px; padding: 10px 20px; border: none; border-radius: 10px;
-    background: #333; color: #fff; font-size: 14px; cursor: pointer;
-  }
-  #toast {
-    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
+  .ad-box button { margin-top: 14px; padding: 10px 20px; border: none;
+    border-radius: 10px; background: #333; color: #fff; font-size: 14px; cursor: pointer; }
+  #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
     background: rgba(0,0,0,0.9); color: #fff; padding: 10px 18px;
-    border-radius: 10px; font-size: 14px; z-index: 200;
-    opacity: 0; transition: opacity 0.3s; pointer-events: none;
-    max-width: 90%; text-align: center;
-  }
+    border-radius: 10px; font-size: 14px; z-index: 200; opacity: 0;
+    transition: opacity 0.3s; pointer-events: none; max-width: 90%; text-align: center; }
   #toast.show { opacity: 1; }
 </style>
 </head>
 <body>
-
-<div id="app">
+ <div id="app">
   <div id="hud">
     <div class="stat coins">🪙 <span id="coinsCount">0</span></div>
     <div class="stat shop-btn" onclick="openShop()">🛍</div>
@@ -257,8 +191,6 @@
 </div>
 
 <div id="toast"></div>
-
-<!-- СКРИПТ БУДЕТ В ЧАСТИ 2 -->
 <script>
 try {
   if (window.Telegram && Telegram.WebApp) {
@@ -384,7 +316,6 @@ window.flappyAdReward = async function() {
   await showAdRewarded(50, 'Смотреть рекламу — +50 монет');
 };
 
-// ========== СПРАЙТ ПТИЦЫ (как на референсе) ==========
 const BIRD_SPRITE = [
   '.....KKKKKK......',
   '....KYYYYYYK.....',
@@ -643,6 +574,20 @@ function equipSkin(kind, id) {
     lastTime = now;
     update(dt);
     render();
-</script>
-</body>
-</html>
+    requestAnimationFrame(loop);
+  }
+
+  function update(dt) {
+    if (gameState === 'ready') {
+      bird.y = H / 2 + Math.sin(performance.now() / 300) * 5;
+      bird.rotation = 0;
+      return;
+    }
+    if (gameState === 'over') {
+      if (bird.y < GROUND_Y - BIRD_H / 2) {
+        bird.vy = Math.min(bird.vy + GRAVITY * dt, TERMINAL);
+        bird.y += bird.vy * dt;
+        deathRotation = Math.min(Math.PI / 2, deathRotation + 6 * dt);
+      } else {
+        bird.y = GROUND_Y - BIRD_H / 2;
+        bird.vy = 0;
