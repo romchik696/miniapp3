@@ -19,7 +19,7 @@ from db import (
 )
 
 # ============ НАСТРОЙКИ ============
-BOT_TOKEN = "9240003020:AAFwEiGO2tPo5-Spsa0_GnoS0F5iUnQ5CHo"
+BOT_TOKEN = "ВСТАВЬТЕ_СЮДА_АКТУАЛЬНЫЙ_ТОКЕН"
 
 bot = telebot.TeleBot(BOT_TOKEN, threaded=False)
 app = Flask(__name__)
@@ -364,6 +364,28 @@ def api_game_reward():
 
     coins = add_coins(uid, amount)
     return jsonify(coins=coins, added=amount)
+
+
+@app.route('/api/game/spend', methods=['POST'])
+def api_game_spend():
+    data = request.json or {}
+    uid = validate_init_data(data.get('initData'))
+    if not uid:
+        return jsonify(error='bad initData'), 403
+
+    try:
+        amount = int(data.get('amount', 0))
+    except (ValueError, TypeError):
+        return jsonify(error='bad_amount'), 400
+
+    if amount < 1 or amount > 10000:
+        return jsonify(error='bad_amount'), 400
+
+    left = spend_coins(uid, amount)
+    if left is None:
+        return jsonify(error='not_enough'), 400
+
+    return jsonify(coins=left)
 
 
 @app.route('/api/game/daily', methods=['POST'])
