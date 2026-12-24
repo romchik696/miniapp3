@@ -7,7 +7,7 @@ from urllib.parse import parse_qsl
 
 import telebot
 from telebot import types
-from flask import Flask, request, send_file, jsonify, has_request_context
+from flask import Flask, request, send_file, jsonify
 
 from generators import GENERATORS
 from task_info import TASK_INFO
@@ -19,7 +19,7 @@ from db import (
 )
 
 # ============ НАСТРОЙКИ ============
-BOT_TOKEN = "9240003020:AAFwEiGO2tPo5-Spsa0_GnoS0F5iUnQ5CHo"
+BOT_TOKEN = "ВСТАВЬТЕ_СЮДА_АКТУАЛЬНЫЙ_ТОКЕН"
 
 bot = telebot.TeleBot(BOT_TOKEN, threaded=False)
 app = Flask(__name__)
@@ -31,7 +31,6 @@ def get_base_url():
     return BASE_URL
 
 
-# ============ ДЕМО-ВОПРОСЫ ============
 def seed_questions():
     if count_questions() > 0:
         return
@@ -57,7 +56,6 @@ def seed_questions():
 seed_questions()
 
 
-# ============ ПРОВЕРКА initData ============
 def validate_init_data(init_data):
     if not init_data:
         return None
@@ -102,7 +100,7 @@ def start(message):
                                    web_app=types.WebAppInfo(url=base + "exam")),
         types.InlineKeyboardButton("♟ Шахматы (2D)",
                                    web_app=types.WebAppInfo(url=base + "chess")),
-        types.InlineKeyboardButton("🎮 Игры (2048, Змейка, Сапёр, Тетрис, Слова, Flappy)",
+        types.InlineKeyboardButton("🐦 Flappy Bird",
                                    web_app=types.WebAppInfo(url=base + "games"))
     )
     bot.send_message(uid, f"Ваш баланс: {bal}$\n\nВыберите действие:", reply_markup=markup)
@@ -126,13 +124,22 @@ def chess_game(message):
     bot.send_message(message.chat.id, "Нажмите кнопку, чтобы открыть шахматы:", reply_markup=markup)
 
 
+@bot.message_handler(commands=['flappy'])
+def flappy_game(message):
+    base = get_base_url()
+    markup = types.InlineKeyboardMarkup()
+    markup.add(types.InlineKeyboardButton("🐦 Flappy Bird",
+                                          web_app=types.WebAppInfo(url=base + "games")))
+    bot.send_message(message.chat.id, "Нажмите кнопку, чтобы открыть Flappy Bird:", reply_markup=markup)
+
+
 @bot.message_handler(commands=['games'])
 def games_hub(message):
     base = get_base_url()
     markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton("🎮 Открыть игровой хаб",
+    markup.add(types.InlineKeyboardButton("🐦 Flappy Bird",
                                           web_app=types.WebAppInfo(url=base + "games")))
-    bot.send_message(message.chat.id, "Нажмите кнопку, чтобы открыть игры:", reply_markup=markup)
+    bot.send_message(message.chat.id, "Нажмите кнопку, чтобы открыть игру:", reply_markup=markup)
 
 
 @bot.message_handler(commands=['balance'])
