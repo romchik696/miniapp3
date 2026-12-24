@@ -8,7 +8,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; height: 100%; overflow: hidden;
-    font-family: -apple-system, "SF Pro Text", Roboto, sans-serif;
+    font-family: -apple-system, Roboto, sans-serif;
     background: #000; color: #fff;
     user-select: none; -webkit-user-select: none;
   }
@@ -26,8 +26,7 @@
   }
   #hud .coins { color: #ffe066; }
   #hud .best { color: #fff; }
-  #hud .shop-btn { cursor: pointer; color: #fff; flex: 0 0 auto; padding: 4px 12px; }
-  #hud .shop-btn:active { background: rgba(255,255,255,0.3); }
+  #hud .shop-btn { cursor: pointer; flex: 0 0 auto; padding: 4px 12px; }
 
   #canvasWrap {
     flex: 1; display: flex; align-items: center; justify-content: center;
@@ -36,8 +35,6 @@
   #canvas {
     display: block;
     image-rendering: pixelated;
-    image-rendering: -moz-crisp-edges;
-    image-rendering: crisp-edges;
     touch-action: none;
   }
 
@@ -55,7 +52,6 @@
   .btn-daily:disabled { opacity: 0.4; }
   .btn-exchange { background: linear-gradient(135deg, #4caf50, #388e3c); }
 
-  /* Game Over */
   #overlay {
     position: fixed; inset: 0; z-index: 100;
     background: rgba(0,0,0,0.55);
@@ -85,9 +81,7 @@
   .go-medal.gold   { background: radial-gradient(circle, #ffe066 40%, #d4a017 100%); }
   .go-medal.platinum { background: radial-gradient(circle, #b0e0ff 40%, #4a90b8 100%); }
   .go-medal.none { background: transparent; box-shadow: none; }
-  .go-stats {
-    display: flex; flex-direction: column; gap: 8px; color: #000;
-  }
+  .go-stats { display: flex; flex-direction: column; gap: 8px; color: #000; }
   .go-stats .row {
     display: flex; justify-content: space-between; align-items: center;
     gap: 14px; font-size: 13px; font-weight: 700;
@@ -105,7 +99,6 @@
   .go-btn.continue { background: linear-gradient(135deg, #ff5722, #e64a19); }
   .go-btn.restart { background: linear-gradient(135deg, #73bf2e, #4a9a2d); }
 
-  /* Shop */
   #shopModal {
     position: fixed; inset: 0; z-index: 110;
     background: rgba(0,0,0,0.75);
@@ -115,8 +108,7 @@
   .shop-box {
     background: #1a1530; border: 1px solid #3a2f55;
     border-radius: 16px; width: 100%; max-width: 420px;
-    max-height: 90vh; display: flex; flex-direction: column;
-    overflow: hidden;
+    max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
   }
   .shop-header {
     display: flex; align-items: center; gap: 8px;
@@ -168,7 +160,6 @@
     background: rgba(76,175,80,0.2); color: #4caf50; cursor: default;
   }
 
-  /* Exchange */
   #exchangeModal {
     position: fixed; inset: 0; z-index: 110;
     background: rgba(0,0,0,0.75);
@@ -196,7 +187,6 @@
   .exchange-box .row .ok { background: linear-gradient(135deg, #4caf50, #388e3c); }
   .exchange-box .row .cancel { background: #333; }
 
-  /* Ad */
   #adModal {
     position: fixed; inset: 0; z-index: 120;
     background: rgba(0,0,0,0.85);
@@ -250,7 +240,6 @@
   </div>
 </div>
 
-<!-- Game Over -->
 <div id="overlay">
   <div class="go-title">GAME OVER</div>
   <div class="go-panel">
@@ -266,7 +255,6 @@
   </div>
 </div>
 
-<!-- Shop -->
 <div id="shopModal">
   <div class="shop-box">
     <div class="shop-header">
@@ -282,7 +270,6 @@
   </div>
 </div>
 
-<!-- Exchange -->
 <div id="exchangeModal">
   <div class="exchange-box">
     <h3>💱 Обмен монет на $</h3>
@@ -295,7 +282,6 @@
   </div>
 </div>
 
-<!-- Ad -->
 <div id="adModal">
   <div class="ad-box">
     <h2 id="adTitle">Реклама</h2>
@@ -317,7 +303,6 @@ try {
 
 const initData = (window.Telegram && Telegram.WebApp) ? Telegram.WebApp.initData : '';
 
-// ========== API ==========
 async function api(path, body) {
   const r = await fetch(path, {
     method: 'POST',
@@ -360,7 +345,6 @@ function toast(text) {
   setTimeout(() => el.classList.remove('show'), 2500);
 }
 
-// ========== ЕЖЕДНЕВНЫЙ БОНУС ==========
 async function claimDaily() {
   const j = await api('/api/game/daily', {});
   if (j.error === 'already_claimed') { toast('Бонус уже получен сегодня'); return; }
@@ -371,7 +355,6 @@ async function claimDaily() {
   toast('🎁 +100 монет!');
 }
 
-// ========== ОБМЕН ==========
 function openExchange() {
   document.getElementById('exchangeInput').value = '';
   document.getElementById('exchangeModal').classList.add('show');
@@ -394,7 +377,6 @@ async function doExchange() {
   toast(`💱 ${n} монет → ${j.added_money}$`);
 }
 
-// ========== РЕКЛАМА ==========
 let adTimerId = null;
 
 function showAdRewarded(rewardCoins, title) {
@@ -437,8 +419,6 @@ window.flappyAdReward = async function() {
 };
 
 // ========== СПРАЙТ ПТИЦЫ (как на референсе) ==========
-// 17×12 пикселей:
-// Y — жёлтый, D — тёмно-жёлтый, W — белый, O — оранжевый, K — чёрный
 const BIRD_SPRITE = [
   '.....KKKKKK......',
   '....KYYYYYYK.....',
@@ -455,27 +435,21 @@ const BIRD_SPRITE = [
 ];
 
 const SPRITE_COLORS = {
-  'Y': '#f8d800',   // жёлтый
-  'D': '#e6b800',   // тёмно-жёлтый
-  'W': '#ffffff',   // белый
-  'O': '#ff6b1a',   // оранжевый
-  'K': '#000000'    // чёрный
+  'Y': '#f8d800',
+  'D': '#e6b800',
+  'W': '#ffffff',
+  'O': '#ff6b1a',
+  'K': '#000000'
 };
 
-// ========== СКИНЫ ==========
 const SKINS = {
   birds: [
     { id: 'red',    name: 'Классика',   price: 0,   sprite: BIRD_SPRITE, colors: SPRITE_COLORS },
-    { id: 'yellow', name: 'Жёлтая',     price: 50,  sprite: BIRD_SPRITE, colors: {
-        'Y': '#ffe600', 'D': '#ccb800', 'W': '#ffffff', 'O': '#ff8c00', 'K': '#000000' } },
-    { id: 'blue',   name: 'Синяя',      price: 100, sprite: BIRD_SPRITE, colors: {
-        'Y': '#4a90e2', 'D': '#2f6fb8', 'W': '#ffffff', 'O': '#ffb100', 'K': '#000000' } },
-    { id: 'green',  name: 'Зелёная',    price: 150, sprite: BIRD_SPRITE, colors: {
-        'Y': '#5cb85c', 'D': '#3d8b3d', 'W': '#ffffff', 'O': '#ffb100', 'K': '#000000' } },
-    { id: 'purple', name: 'Фиолетовая', price: 200, sprite: BIRD_SPRITE, colors: {
-        'Y': '#9b59b6', 'D': '#7a3b94', 'W': '#ffffff', 'O': '#ffb100', 'K': '#000000' } },
-    { id: 'gold',   name: 'Золотая',    price: 500, sprite: BIRD_SPRITE, colors: {
-        'Y': '#ffd700', 'D': '#d4a017', 'W': '#ffffff', 'O': '#ff8c00', 'K': '#000000' } },
+    { id: 'yellow', name: 'Жёлтая',     price: 50,  sprite: BIRD_SPRITE, colors: { 'Y': '#ffe600', 'D': '#ccb800', 'W': '#ffffff', 'O': '#ff8c00', 'K': '#000000' } },
+    { id: 'blue',   name: 'Синяя',      price: 100, sprite: BIRD_SPRITE, colors: { 'Y': '#4a90e2', 'D': '#2f6fb8', 'W': '#ffffff', 'O': '#ffb100', 'K': '#000000' } },
+    { id: 'green',  name: 'Зелёная',    price: 150, sprite: BIRD_SPRITE, colors: { 'Y': '#5cb85c', 'D': '#3d8b3d', 'W': '#ffffff', 'O': '#ffb100', 'K': '#000000' } },
+    { id: 'purple', name: 'Фиолетовая', price: 200, sprite: BIRD_SPRITE, colors: { 'Y': '#9b59b6', 'D': '#7a3b94', 'W': '#ffffff', 'O': '#ffb100', 'K': '#000000' } },
+    { id: 'gold',   name: 'Золотая',    price: 500, sprite: BIRD_SPRITE, colors: { 'Y': '#ffd700', 'D': '#d4a017', 'W': '#ffffff', 'O': '#ff8c00', 'K': '#000000' } },
   ],
   pipes: [
     { id: 'green',  name: 'Зелёные',     price: 0,   colors: { dark: '#4a9a2d', mid: '#73bf2e', light: '#9ce659', stroke: '#2d5e1a' } },
@@ -491,16 +465,13 @@ function getOwned(kind) {
     const arr = JSON.parse(localStorage.getItem('flappy_owned_' + kind) || '[]');
     SKINS[kind].forEach(s => { if (s.price === 0 && !arr.includes(s.id)) arr.push(s.id); });
     return arr;
-  } catch {
-    return SKINS[kind].filter(s => s.price === 0).map(s => s.id);
-  }
+  } catch { return SKINS[kind].filter(s => s.price === 0).map(s => s.id); }
 }
 function setOwned(kind, arr) { localStorage.setItem('flappy_owned_' + kind, JSON.stringify(arr)); }
 function getEquipped(kind) { return localStorage.getItem('flappy_equipped_' + kind) || SKINS[kind][0].id; }
 function setEquipped(kind, id) { localStorage.setItem('flappy_equipped_' + kind, id); }
 function findSkin(kind, id) { return SKINS[kind].find(s => s.id === id) || SKINS[kind][0]; }
 
-// ========== ПРЕВЬЮ ==========
 function drawBirdPreview(canvas, skin) {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
@@ -508,10 +479,8 @@ function drawBirdPreview(canvas, skin) {
   ctx.clearRect(0, 0, W, H);
 
   const px = 3;
-  const spriteW = 17 * px;
-  const spriteH = 12 * px;
-  const offsetX = (W - spriteW) / 2;
-  const offsetY = (H - spriteH) / 2;
+  const offsetX = (W - 17 * px) / 2;
+  const offsetY = (H - 12 * px) / 2;
 
   for (let row = 0; row < skin.sprite.length; row++) {
     for (let col = 0; col < 17; col++) {
@@ -550,7 +519,6 @@ function drawPipePreview(canvas, skin) {
   ctx.strokeRect(capX, 0, capW, capH);
 }
 
-// ========== МАГАЗИН ==========
 let shopTab = 'birds';
 
 function openShop() {
@@ -685,4 +653,40 @@ function equipSkin(kind, id) {
       clouds.push({
         x: Math.random() * W,
         y: 40 + Math.random() * 150,
-        scale: 0.6
+        scale: 0.6 + Math.random() * 0.7,
+        speed: 6 + Math.random() * 8
+      });
+    }
+  }
+
+  function reset(full) {
+    bird = { y: H / 2, vy: 0, rotation: 0 };
+    pipes = [];
+    spawnAcc = 0;
+    pipeSpeed = PIPE_SPEED_MIN;
+    gameState = 'ready';
+    groundOffset = 0;
+    lastTime = 0;
+    deathRotation = 0;
+    if (full) {
+      score = 0;
+      freeContinue = true;
+    }
+    document.getElementById('overlay').classList.remove('show');
+  }
+
+  function tap(e) {
+    if (e) e.preventDefault();
+    if (gameState === 'ready') {
+      gameState = 'playing';
+      bird.vy = JUMP;
+    } else if (gameState === 'playing') {
+      bird.vy = JUMP;
+    }
+  }
+
+  canvas.addEventListener('touchstart', tap, { passive: false });
+  canvas.addEventListener('mousedown', tap);
+
+  function loop(now) {
+    if (lastTime === 0) last
