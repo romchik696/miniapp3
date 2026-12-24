@@ -13,7 +13,6 @@
     user-select: none; -webkit-user-select: none;
   }
   #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
-
   #hud {
     display: flex; justify-content: space-between; align-items: center;
     padding: 6px 10px; background: rgba(0,0,0,0.55);
@@ -25,33 +24,24 @@
     border-radius: 16px; flex: 1; justify-content: center;
   }
   #hud .coins { color: #ffe066; }
-  #hud .best { color: #fff; }
   #hud .shop-btn { cursor: pointer; flex: 0 0 auto; padding: 4px 12px; }
-
   #canvasWrap {
     flex: 1; display: flex; align-items: center; justify-content: center;
     background: #4ec0ca; min-height: 0; overflow: hidden;
   }
-  #canvas {
-    display: block;
-    image-rendering: pixelated;
-    touch-action: none;
-  }
-
+  #canvas { display: block; image-rendering: pixelated; touch-action: none; }
   #footer {
     display: flex; gap: 6px; padding: 8px 10px;
     background: rgba(0,0,0,0.55); flex-shrink: 0;
   }
   .btn {
     flex: 1; padding: 10px 6px; border: none; border-radius: 8px;
-    font-size: 12px; font-weight: 700; cursor: pointer;
-    color: #fff; text-align: center;
+    font-size: 12px; font-weight: 700; cursor: pointer; color: #fff;
   }
   .btn-ad { background: linear-gradient(135deg, #ff5722, #e64a19); }
   .btn-daily { background: linear-gradient(135deg, #ff9800, #f57c00); }
   .btn-daily:disabled { opacity: 0.4; }
   .btn-exchange { background: linear-gradient(135deg, #4caf50, #388e3c); }
-
   #overlay {
     position: fixed; inset: 0; z-index: 100;
     background: rgba(0,0,0,0.55);
@@ -76,11 +66,11 @@
     font-size: 34px; flex-shrink: 0;
     box-shadow: 0 2px 0 rgba(0,0,0,0.25);
   }
+  .go-medal.none { background: transparent; box-shadow: none; }
   .go-medal.bronze { background: radial-gradient(circle, #d89060 40%, #8b4513 100%); }
   .go-medal.silver { background: radial-gradient(circle, #e0e0e0 40%, #808080 100%); }
   .go-medal.gold   { background: radial-gradient(circle, #ffe066 40%, #d4a017 100%); }
   .go-medal.platinum { background: radial-gradient(circle, #b0e0ff 40%, #4a90b8 100%); }
-  .go-medal.none { background: transparent; box-shadow: none; }
   .go-stats { display: flex; flex-direction: column; gap: 8px; color: #000; }
   .go-stats .row {
     display: flex; justify-content: space-between; align-items: center;
@@ -98,13 +88,13 @@
   }
   .go-btn.continue { background: linear-gradient(135deg, #ff5722, #e64a19); }
   .go-btn.restart { background: linear-gradient(135deg, #73bf2e, #4a9a2d); }
-
-  #shopModal {
+  #shopModal, #exchangeModal, #adModal {
     position: fixed; inset: 0; z-index: 110;
     background: rgba(0,0,0,0.75);
     display: none; align-items: center; justify-content: center; padding: 12px;
   }
-  #shopModal.show { display: flex; }
+  #adModal { z-index: 120; background: rgba(0,0,0,0.85); }
+  #shopModal.show, #exchangeModal.show, #adModal.show { display: flex; }
   .shop-box {
     background: #1a1530; border: 1px solid #3a2f55;
     border-radius: 16px; width: 100%; max-width: 420px;
@@ -121,9 +111,7 @@
     width: 30px; height: 30px; border-radius: 50%; font-size: 16px;
     cursor: pointer; flex-shrink: 0;
   }
-  .shop-tabs {
-    display: flex; padding: 8px 12px; gap: 8px; border-bottom: 1px solid #3a2f55;
-  }
+  .shop-tabs { display: flex; padding: 8px 12px; gap: 8px; border-bottom: 1px solid #3a2f55; }
   .shop-tab {
     flex: 1; padding: 10px; border: none; border-radius: 10px;
     background: rgba(255,255,255,0.08); color: #fff;
@@ -150,23 +138,13 @@
   .skin-price { font-size: 12px; color: #ffe066; font-weight: 700; }
   .skin-btn {
     padding: 8px 14px; border: none; border-radius: 8px;
-    font-size: 12px; font-weight: 700; cursor: pointer;
-    color: #fff; width: 100%;
+    font-size: 12px; font-weight: 700; cursor: pointer; color: #fff; width: 100%;
   }
   .skin-btn.buy { background: linear-gradient(135deg, #4caf50, #388e3c); }
   .skin-btn.equip { background: linear-gradient(135deg, #ff5722, #e64a19); }
   .skin-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-  .skin-btn.equipped-label {
-    background: rgba(76,175,80,0.2); color: #4caf50; cursor: default;
-  }
-
-  #exchangeModal {
-    position: fixed; inset: 0; z-index: 110;
-    background: rgba(0,0,0,0.75);
-    display: none; align-items: center; justify-content: center; padding: 20px;
-  }
-  #exchangeModal.show { display: flex; }
-  .exchange-box {
+  .skin-btn.equipped-label { background: rgba(76,175,80,0.2); color: #4caf50; cursor: default; }
+  .exchange-box, .ad-box {
     background: #1a1530; border: 1px solid #3a2f55;
     border-radius: 16px; padding: 20px;
     width: 100%; max-width: 320px; text-align: center;
@@ -186,18 +164,6 @@
   }
   .exchange-box .row .ok { background: linear-gradient(135deg, #4caf50, #388e3c); }
   .exchange-box .row .cancel { background: #333; }
-
-  #adModal {
-    position: fixed; inset: 0; z-index: 120;
-    background: rgba(0,0,0,0.85);
-    display: none; align-items: center; justify-content: center; padding: 20px;
-  }
-  #adModal.show { display: flex; }
-  .ad-box {
-    background: #1e1b2e; border: 1px solid #3a2f55;
-    border-radius: 16px; padding: 24px; text-align: center;
-    max-width: 320px; width: 100%;
-  }
   .ad-box h2 { margin: 0 0 12px; font-size: 18px; }
   .ad-placeholder {
     background: linear-gradient(135deg, #2a1f4a, #1a1530);
@@ -211,7 +177,6 @@
     margin-top: 14px; padding: 10px 20px; border: none; border-radius: 10px;
     background: #333; color: #fff; font-size: 14px; cursor: pointer;
   }
-
   #toast {
     position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
     background: rgba(0,0,0,0.9); color: #fff; padding: 10px 18px;
@@ -293,6 +258,7 @@
 
 <div id="toast"></div>
 
+<!-- СКРИПТ БУДЕТ В ЧАСТИ 2 -->
 <script>
 try {
   if (window.Telegram && Telegram.WebApp) {
@@ -477,11 +443,9 @@ function drawBirdPreview(canvas, skin) {
   ctx.imageSmoothingEnabled = false;
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
-
   const px = 3;
   const offsetX = (W - 17 * px) / 2;
   const offsetY = (H - 12 * px) / 2;
-
   for (let row = 0; row < skin.sprite.length; row++) {
     for (let col = 0; col < 17; col++) {
       const ch = skin.sprite[row][col];
@@ -497,23 +461,19 @@ function drawPipePreview(canvas, skin) {
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
   const c = skin.colors;
-
   const pipeW = 28, capH = 14, capW = pipeW + 6;
   const x = (W - pipeW) / 2, capX = (W - capW) / 2;
-
   const grad = ctx.createLinearGradient(x, 0, x + pipeW, 0);
   grad.addColorStop(0, c.dark);
   grad.addColorStop(0.25, c.mid);
   grad.addColorStop(0.5, c.light);
   grad.addColorStop(0.75, c.mid);
   grad.addColorStop(1, c.dark);
-
   ctx.fillStyle = grad;
   ctx.fillRect(x, capH, pipeW, H - capH);
   ctx.strokeStyle = c.stroke;
   ctx.lineWidth = 2;
   ctx.strokeRect(x, capH, pipeW, H - capH);
-
   ctx.fillStyle = grad;
   ctx.fillRect(capX, 0, capW, capH);
   ctx.strokeRect(capX, 0, capW, capH);
@@ -600,14 +560,11 @@ async function buySkin(kind, skin) {
   const j = await api('/api/game/spend', { amount: skin.price });
   if (j.error === 'not_enough') { toast('Недостаточно монет'); return; }
   if (j.error) { toast('Ошибка'); return; }
-
   state.coins = j.coins;
   updateCoinViews();
-
   const owned = getOwned(kind);
   if (!owned.includes(skin.id)) owned.push(skin.id);
   setOwned(kind, owned);
-
   toast(`✅ Куплено: ${skin.name}`);
   renderShop();
 }
@@ -618,7 +575,7 @@ function equipSkin(kind, id) {
   renderShop();
 }
 
-// ========== FLAPPY BIRD ==========
+// ========== ИГРА ==========
 (function flappyInit() {
   const canvas = document.getElementById('canvas');
   const ctx = canvas.getContext('2d');
@@ -627,7 +584,6 @@ function equipSkin(kind, id) {
   const W = 288, H = 512;
   const GROUND_H = 112;
   const GROUND_Y = H - GROUND_H;
-
   const BIRD_X = 60;
   const BIRD_W = 34, BIRD_H = 24;
 
@@ -668,25 +624,25 @@ function equipSkin(kind, id) {
     groundOffset = 0;
     lastTime = 0;
     deathRotation = 0;
-    if (full) {
-      score = 0;
-      freeContinue = true;
-    }
+    if (full) { score = 0; freeContinue = true; }
     document.getElementById('overlay').classList.remove('show');
   }
 
   function tap(e) {
     if (e) e.preventDefault();
-    if (gameState === 'ready') {
-      gameState = 'playing';
-      bird.vy = JUMP;
-    } else if (gameState === 'playing') {
-      bird.vy = JUMP;
-    }
+    if (gameState === 'ready') { gameState = 'playing'; bird.vy = JUMP; }
+    else if (gameState === 'playing') { bird.vy = JUMP; }
   }
 
   canvas.addEventListener('touchstart', tap, { passive: false });
   canvas.addEventListener('mousedown', tap);
 
   function loop(now) {
-    if (lastTime === 0) last
+    if (lastTime === 0) lastTime = now;
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    update(dt);
+    render();
+</script>
+</body>
+</html>
