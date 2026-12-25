@@ -1,57 +1,93 @@
 import os
+import threading
+from pathlib import Path
+
 import telebot
-from telebot import types
-from flask import Flask, request, send_file
+from flask import Flask, send_from_directory, jsonify
+from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 
-BOT_TOKEN = "9098239870:AAHZWgs5MqpRw6ZJfilN1F3EFvuP5einF24"
-WEBAPP_URL = os.environ.get("RENDER_EXTERNAL_URL", "https://ваш-сервис.onrender.com").rstrip('/') + "/"
+# ============================================================
+# CONFIG
+# ============================================================
+BOT_TOKEN = os.getenv("BOT_TOKEN", "9098239870:AAHZWgs5MqpRw6ZJfilN1F3EFvuP5einF24")
+# Укажи публичный HTTPS URL, по которому доступен этот Flask-сервер.
+# Например: https://example.com/games
+WEBAPP_URL = os.getenv("WEBAPP_URL", "https://ТВОЙ-ДОМЕН.ru/games")
+PORT = int(os.getenv("PORT", "5000"))
 
-bot = telebot.TeleBot(BOT_TOKEN, threaded=False)
+BASE_DIR = Path(__file__).resolve().parent
+HTML_FILE = BASE_DIR / "games.html"
+
+if BOT_TOKEN == "ВСТАВЬ_СЮДА_ТОКЕН_БОТА":
+    raise RuntimeError(
+        "Не задан BOT_TOKEN. Вставь токен в app.py "
+        "или задай переменную окружения BOT_TOKEN."
+    )
+
+if not WEBAPP_URL.startswith("https://"):
+    raise RuntimeError("WEBAPP_URL должен начинаться с https://")
+
+bot = telebot.TeleBot(BOT_TOKEN)
 app = Flask(__name__)
 
 
-@bot.message_handler(commands=['start'])
-def start(message):
-    markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton(
-        "🐦 Играть в Flappy Bird",
-        web_app=types.WebAppInfo(url=WEBAPP_URL + "games")
-    ))
-    bot.send_message(
-        message.chat.id,
-        "Привет! Нажми на кнопку, чтобы открыть игру 🎮",
-        reply_markup=markup
+@app.get("/")
+def index():
+    return (
+        "<h2>Flappy Bird Mini App</h2>"
+        '<p><a href="/games">Открыть игру</a></p>'
     )
 
 
-@app.route('/')
-def index():
-    return 'OK'
-
-
-@app.route('/games')
+@app.get("/games")
 def games():
-    return send_file('games.html')
+    if not HTML_FILE.is_file():
+        return "Файл games.html не найден рядом с app.py", 404
+    return send_from_directory(BASE_DIR, "games.html")
 
 
-@app.route('/webhook/<token>', methods=['POST'])
-def webhook(token):
-    if token != BOT_TOKEN:
-        return 'forbidden', 403
-    update = types.Update.de_json(request.get_data().decode('utf-8'))
-    bot.process_new_updates([update])
-    return 'ok', 200
+@app.get("/health")
+def health():
+    return jsonify(status="ok")
 
 
-@app.route('/set_webhook')
-def set_webhook():
-    base = request.url_root.rstrip('/')
-    url = f"{base}/webhook/{BOT_TOKEN}"
-    bot.remove_webhook()
-    res = bot.set_webhook(url=url)
-    return f"Webhook set: {url} | result: {res}"
+def game_keyboard():
+    keyboard = InlineKeyboardMarkup()
+    keyboard.add(
+        InlineKeyboardButton(
+            text="🐤 Играть в Flappy Bird",
+            web_app=WebAppInfo(url=WEBAPP_URL),
+        )
+    )
+    return keyboard
 
 
-if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
-    app.run(host='0.0.0.0', port=port)
+@bot.message_handler(commands=["start", "game"])
+def send_game(message):
+    bot.send_message(
+        message.chat.id,
+        "🐤 Flappy Bird\n\n"
+        "Пролетай между трубами, не сталкивайся с ними "
+        "и постарайся побить свой рекорд!",
+        reply_markup=game_keyboard(),
+    )
+
+
+@bot.message_handler(func=lambda message: True)
+def fallback(message):
+    bot.send_message(
+        message.chat.id,
+        "Чтобы открыть игру, нажми /start или /game.",
+        reply_markup=game_keyboard(),
+    )
+
+
+def run_web():
+    app.run(host="0.0.0.0", port=PORT, debug=False, use_reloader=False)
+
+
+if __name__ == "__main__":
+    threading.Thread(target=run_web, daemon=True).start()
+    print(f"Flask запущен на порту {PORT}")
+    print("Telegram-бот запущен")
+    bot.infinity_polling(skip_pending=True, timeout=30, long_polling_timeout=30)
