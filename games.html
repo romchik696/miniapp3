@@ -2,314 +2,441 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#70c5ce">
 <title>Flappy Bird</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;background:#1a1a2e;font-family:-apple-system,Arial,sans-serif}
-#wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:8px}
-canvas{display:block;background:#ff9a56;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.5);max-width:100%;height:auto;image-rendering:pixelated;touch-action:manipulation}
-#hint{color:#eee;font-size:13px;margin-top:8px;text-align:center}
+  :root { color-scheme: only light; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; margin: 0; overflow: hidden;
+    background: #70c5ce; touch-action: none; user-select: none;
+    -webkit-user-select: none; font-family: Arial, Helvetica, sans-serif;
+  }
+  body { display: flex; align-items: center; justify-content: center; }
+  #wrap { position: relative; width: 100vw; height: 100dvh; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  #sound {
+    position: absolute; right: 12px; top: max(12px, env(safe-area-inset-top));
+    z-index: 3; width: 38px; height: 38px; border: 2px solid rgba(0,0,0,.25);
+    border-radius: 6px; background: rgba(255,255,255,.55); color: #333;
+    font-size: 19px; font-weight: bold;
+  }
+  #tip {
+    position: absolute; left: 0; right: 0; bottom: max(72px, env(safe-area-inset-bottom));
+    text-align: center; color: white; font: bold 12px Arial, sans-serif;
+    text-shadow: 1px 2px #55777a; pointer-events: none; opacity: .9;
+  }
 </style>
 </head>
 <body>
 <div id="wrap">
-  <canvas id="c" width="288" height="512"></canvas>
-  <div id="hint">Нажми, чтобы прыгнуть</div>
+  <canvas id="game" aria-label="Flappy Bird"></canvas>
+  <button id="sound" aria-label="Звук">♫</button>
+  <div id="tip">НАЖМИ, ЧТОБЫ ЛЕТЕТЬ</div>
 </div>
+
 <script>
-(function(){
-'use strict';
-var c=document.getElementById('c');
-var x=c.getContext('2d');
-if(!x){document.getElementById('hint').textContent='Canvas не поддержан';return;}
-var W=288,H=512,FL=H-64,GROUND_H=64;
+(() => {
+"use strict";
 
-var G=1300,JUMP=-420,GAP=110,SP=160,BASE=95,MAXSP=150,PW=52;
+// Виртуальная сцена 288×512: все координаты и физика рассчитаны в ней.
+// Canvas масштабируется под экран телефона, сохраняя игровые пропорции.
+const VW = 288, VH = 512;
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d", { alpha: false });
+const tip = document.getElementById("tip");
+const soundButton = document.getElementById("sound");
+const tg = window.Telegram?.WebApp;
 
-// --- Палитра ---
-var COL={
-  skyTop:'#2b1055',skyMid:'#e94e77',skyBot:'#ffa94d',
-  sun:'#ffd93d',
-  mountFar:'#3d1e5c',mountNear:'#2a1244',
-  grass:'#4a7c2f',dirt:'#c9a227',dirtDark:'#a8821e',dirtLine:'rgba(0,0,0,.15)',
-  stone1:'#5a5a5a',stone2:'#8a8a8a',stone3:'#9a9a9a',stone4:'#4a4a4a',
-  stoneCap:'#7a7a7a',stoneOutline:'#2a2a2a',
-  black:'#000',white:'#fff',yellow:'#ffd700',orange:'#ff8c00'
+if (tg) {
+  tg.ready();
+  tg.expand();
+  tg.disableVerticalSwipes?.();
+  try {
+    tg.setHeaderColor("#70c5ce");
+    tg.setBackgroundColor("#70c5ce");
+  } catch (_) {}
+}
+
+let scale = 1, offsetX = 0, offsetY = 0, dpr = 1;
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  scale = Math.min(w / VW, h / VH);
+  offsetX = (w - VW * scale) / 2;
+  offsetY = (h - VH * scale) / 2;
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * offsetX, dpr * offsetY);
+}
+window.addEventListener("resize", resize);
+resize();
+
+const C = {
+  sky: "#70c5ce", sky2: "#9bd9d5", cloud: "#f7f7f7",
+  hill: "#ded895", hill2: "#c9d66b", grass: "#73bf2e",
+  grassDark: "#559e25", ground: "#ded895", groundLine: "#b7a56a",
+  pipe: "#73bf2e", pipeLight: "#a5e65a", pipeDark: "#397d25",
+  yellow: "#f7d038", orange: "#e99b22", beak: "#f28c28"
 };
 
-// --- Спрайт птицы 17x12 ---
-var SPR=[
-".BBBBBBBBBBBBBBB.",
-"BYYYYYYYYYYYYYYYB",
-"BYYYYYYYYYYYYYYYB",
-"BYYYYYYYYYYWWWYYB",
-"BYYYYYYYYYYWBWYYB",
-"BYYYYYYYYYYWBWYYB",
-"BYYYYYYYYYYWWWYYB",
-"BYYYYYYYYYYYYYYYB",
-"BYYWWWWYYYYOBOYYB",
-"BYYWWWWYYYYOBOYYB",
-"BYYYYYYYYYYYYYYYB",
-".BBBBBBBBBBBBBBB."
-];
-var SMAP={'B':COL.black,'Y':COL.yellow,'W':COL.white,'O':COL.orange};
+const State = { READY: 0, PLAY: 1, OVER: 2 };
+let state = State.READY;
+let lastTime = 0, elapsed = 0, score = 0;
+let best = readBest();
+let pipes = [];
+let bird = { x: 70, y: 205, vy: 0, rotation: 0, frame: 0 };
+let groundOffset = 0, shake = 0, overTimer = 0;
+let muted = false, audioCtx = null;
 
-// --- Пиксельные цифры 3x5 ---
-var DIG={
-'0':['111','101','101','101','111'],
-'1':['010','110','010','010','111'],
-'2':['111','001','111','100','111'],
-'3':['111','001','111','001','111'],
-'4':['101','101','111','001','001'],
-'5':['111','100','111','001','111'],
-'6':['111','100','111','101','111'],
-'7':['111','001','010','010','010'],
-'8':['111','101','111','101','111'],
-'9':['111','101','111','001','111']
-};
-
-// --- Состояние ---
-var state='ready', bird={x:70,y:H/2,v:0}, pipes=[], score=0, speed=BASE,
-    scroll=0, lastT=0, overT=0, best=parseInt(localStorage.getItem('flappyBest')||'0',10);
-
-// --- Рендер неба ---
-function drawSky(){
-  var g=x.createLinearGradient(0,0,0,FL);
-  g.addColorStop(0,COL.skyTop);
-  g.addColorStop(.45,COL.skyMid);
-  g.addColorStop(1,COL.skyBot);
-  x.fillStyle=g; x.fillRect(0,0,W,H);
-  // солнце
-  x.fillStyle=COL.sun;
-  x.beginPath(); x.arc(210,300,34,0,Math.PI*2); x.fill();
-  // блик солнца
-  x.fillStyle='rgba(255,255,255,.25)';
-  x.beginPath(); x.arc(204,294,14,0,Math.PI*2); x.fill();
+function readBest() {
+  try { return Number(localStorage.getItem("flappy_best_v1") || 0); }
+  catch (_) { return 0; }
+}
+function saveBest() {
+  try { localStorage.setItem("flappy_best_v1", String(best)); } catch (_) {}
 }
 
-// --- Горы ---
-function drawMountains(color,baseH,amp,offset){
-  x.fillStyle=color;
-  x.beginPath(); x.moveTo(0,FL);
-  for(var i=0;i<=W;i+=4){
-    var y=FL-baseH
-      -Math.sin((i+offset)*.05)*amp
-      -Math.sin((i+offset)*.02)*amp*.5;
-    x.lineTo(i,y);
-  }
-  x.lineTo(W,FL); x.closePath(); x.fill();
+function beep(freq, duration, type = "square", volume = 0.035) {
+  if (muted) return;
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + duration);
+  } catch (_) {}
+}
+function haptic(kind = "light") {
+  try { tg?.HapticFeedback?.impactOccurred(kind); } catch (_) {}
 }
 
-// --- Земля ---
-function drawGround(){
-  // трава
-  x.fillStyle=COL.grass; x.fillRect(0,FL,W,12);
-  // узор травы
-  x.fillStyle='#5f9440';
-  for(var i=-(scroll%24);i<W;i+=24){
-    x.fillRect(i,FL+3,10,3);
+// ---- pixel-art drawing helpers ----
+function rect(x,y,w,h,color) { ctx.fillStyle = color; ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); }
+function outlinedText(text, x, y, size, fill = "#fff", stroke = "#543b32", line = 3) {
+  ctx.font = `900 ${size}px Arial, sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineWidth = line; ctx.lineJoin = "round";
+  ctx.strokeStyle = stroke; ctx.strokeText(text, x, y);
+  ctx.fillStyle = fill; ctx.fillText(text, x, y);
+}
+function drawCloud(x,y,s=1) {
+  rect(x-12*s,y,34*s,10*s,C.cloud);
+  rect(x-4*s,y-7*s,18*s,17*s,C.cloud);
+  rect(x+10*s,y-3*s,17*s,13*s,C.cloud);
+  rect(x-8*s,y+8*s,29*s,3*s,"#e8f4e9");
+}
+function drawBackground() {
+  rect(0,0,VW,VH,C.sky);
+  // Маленькие неподвижные облака, как в классической игре.
+  drawCloud(31,83,1); drawCloud(205,128,.82); drawCloud(133,49,.55);
+  // Дальний силуэт холмов.
+  rect(0,352,VW,45,C.hill2);
+  for (let x=-18; x<VW+35; x+=58) {
+    rect(x,344,40,18,C.hill2); rect(x+10,335,22,18,C.hill2);
   }
-  // земля
-  x.fillStyle=COL.dirt; x.fillRect(0,FL+12,W,GROUND_H-12);
-  // узор земли
-  x.fillStyle=COL.dirtDark;
-  for(var i=-(scroll%36);i<W;i+=36){
-    x.fillRect(i+4,FL+20,14,14);
-    x.fillRect(i+22,FL+38,10,10);
-  }
-  // тёмная полоса под травой
-  x.fillStyle=COL.dirtLine;
-  x.fillRect(0,FL+12,W,2);
+  rect(0,372,VW,20,C.hill);
 }
 
-// --- Столбы (каменные) ---
-function drawPillar(px,topH,botY){
-  // тень
-  x.fillStyle='rgba(0,0,0,.15)';
-  x.fillRect(px+4,0,PW,topH);
-  x.fillRect(px+4,botY,PW,FL-botY);
-  // градиент камня
-  var g=x.createLinearGradient(px,0,px+PW,0);
-  g.addColorStop(0,COL.stone1);
-  g.addColorStop(.4,COL.stone2);
-  g.addColorStop(.6,COL.stone3);
-  g.addColorStop(1,COL.stone4);
-  x.fillStyle=g;
-  x.fillRect(px,0,PW,topH);
-  x.fillRect(px,botY,PW,FL-botY);
-  // горизонтальные швы (блоки)
-  x.fillStyle='rgba(0,0,0,.22)';
-  for(var y=0;y<topH;y+=20) x.fillRect(px,y,PW,1);
-  for(var y=botY;y<FL;y+=20) x.fillRect(px,y,PW,1);
-  // вертикальные швы (кирпичи)
-  x.fillStyle='rgba(0,0,0,.15)';
-  for(var y=0;y<topH;y+=20){
-    var off=(Math.floor(y/20)%2)*13;
-    x.fillRect(px+off,y,1,20);
-    x.fillRect(px+off+26,y,1,20);
+const GROUND_Y = 400;
+const GROUND_H = 112;
+function drawGround() {
+  rect(0,GROUND_Y,VW,12,C.grassDark);
+  rect(0,GROUND_Y,VW,7,C.grass);
+  // Полосатая земля движется только во время игры.
+  rect(0,GROUND_Y+12,VW,GROUND_H,C.ground);
+  const tile = 24;
+  for (let x=-tile; x<VW+tile; x+=tile) {
+    const xx = x - (groundOffset % tile);
+    rect(xx,GROUND_Y+18,12,4,"#c7b978");
+    rect(xx+12,GROUND_Y+29,12,4,"#c7b978");
+    rect(xx+3,GROUND_Y+42,9,3,"#c7b978");
   }
-  for(var y=botY;y<FL;y+=20){
-    var off=(Math.floor((y-botY)/20)%2)*13;
-    x.fillRect(px+off,y,1,20);
-    x.fillRect(px+off+26,y,1,20);
-  }
-  // капители
-  x.fillStyle=COL.stoneCap;
-  x.fillRect(px-4,topH-16,PW+8,16);
-  x.fillRect(px-4,botY,PW+8,16);
-  // обводка
-  x.strokeStyle=COL.stoneOutline;
-  x.lineWidth=1;
-  x.strokeRect(px+.5,.5,PW-1,topH-1);
-  x.strokeRect(px+.5,botY+.5,PW-1,FL-botY-1);
-  x.strokeRect(px-4+.5,topH-16+.5,PW+8-1,16-1);
-  x.strokeRect(px-4+.5,botY+.5,PW+8-1,16-1);
+  rect(0,GROUND_Y+12,VW,2,"#f5e9a5");
+  rect(0,GROUND_Y+GROUND_H-3,VW,3,C.groundLine);
 }
 
-// --- Птица ---
-function drawBird(){
-  var s=2, sw=17*s, sh=12*s;
-  var bx=bird.x-sw/2, by=bird.y-sh/2;
-  var ang=0;
-  if(state==='play') ang=Math.max(-.5,Math.min(1.1,bird.v/650));
-  x.save();
-  x.translate(bird.x,bird.y);
-  x.rotate(ang);
-  x.translate(-bird.x,-bird.y);
-  for(var r=0;r<SPR.length;r++){
-    for(var cc=0;cc<17;cc++){
-      var ch=SPR[r].charAt(cc);
-      if(ch==='.') continue;
-      x.fillStyle=SMAP[ch]||COL.black;
-      x.fillRect(bx+cc*s,by+r*s,s,s);
-    }
-  }
-  x.restore();
-}
+const PIPE_W = 52;
+const PIPE_GAP = 112;
+const PIPE_SPEED = 2.15;
+const PIPE_SPACING = 145;
 
-// --- Пиксельные цифры ---
-function drawDigits(str,cx,cy,s){
-  var w=str.length*3*s+(str.length-1)*s;
-  var sx=cx-w/2;
-  for(var pass=0;pass<2;pass++){
-    x.fillStyle=pass===0?'#000':'#fff';
-    var ox=pass===0?1:0, oy=pass===0?1:0;
-    for(var i=0;i<str.length;i++){
-      var g=DIG[str[i]]; if(!g) continue;
-      for(var r=0;r<5;r++){
-        for(var c=0;c<3;c++){
-          if(g[r].charAt(c)==='1'){
-            x.fillRect(sx+i*4*s+c*s+ox,cy+r*s+oy,s,s);
-          }
-        }
-      }
-    }
+function drawPipeBody(x, y, w, h, isTop) {
+  // Тело трубы с характерными светлой и тёмной гранями.
+  rect(x,y,w,h,C.pipe);
+  rect(x+5,y,7,h,C.pipeLight);
+  rect(x+13,y,3,h,"#8bd64a");
+  rect(x+w-8,y,5,h,C.pipeDark);
+  rect(x+w-3,y,3,h,"#286b22");
+  // Контур и внутренние пиксельные полосы.
+  ctx.strokeStyle = "#315f27"; ctx.lineWidth = 2;
+  ctx.strokeRect(x+1,y+1,w-2,h-2);
+  if (h > 28) {
+    rect(x+5,y+Math.min(18,h-8),7,3,"#b2e96a");
   }
 }
+function drawPipe(pipe) {
+  const capH = 24;
+  // Верхняя труба: крышка находится у нижнего конца.
+  drawPipeBody(pipe.x, 0, PIPE_W, pipe.top - capH, true);
+  rect(pipe.x-3, pipe.top-capH, PIPE_W+6, capH, C.pipe);
+  rect(pipe.x+2, pipe.top-capH+3, 8, capH-6, C.pipeLight);
+  rect(pipe.x+PIPE_W-7, pipe.top-capH+2, 5, capH-4, C.pipeDark);
+  ctx.strokeStyle="#315f27"; ctx.lineWidth=2;
+  ctx.strokeRect(pipe.x-2,pipe.top-capH+1,PIPE_W+4,capH-2);
 
-// --- Оверлеи ---
-function drawReady(){
-  x.fillStyle='rgba(0,0,0,.35)';
-  x.fillRect(0,150,W,180);
-  x.textAlign='center';
-  x.fillStyle='#fff';
-  x.font='bold 22px Arial';
-  x.fillText('Flappy Bird',W/2,190);
-  x.font='14px Arial';
-  x.fillText('Нажми, чтобы прыгнуть',W/2,240);
-  x.fillText('Рекорд: '+best,W/2,270);
-  x.textAlign='left';
-}
-function drawOver(){
-  x.fillStyle='rgba(0,0,0,.55)';
-  x.fillRect(0,150,W,240);
-  x.textAlign='center';
-  x.fillStyle='#fff';
-  x.font='bold 24px Arial';
-  x.fillText('Игра окончена',W/2,200);
-  x.font='16px Arial';
-  x.fillText('Счёт: '+score,W/2,240);
-  x.fillText('Рекорд: '+best,W/2,265);
-  x.font='13px Arial';
-  x.fillStyle=COL.sun;
-  x.fillText('Нажми, чтобы играть снова',W/2,330);
-  x.textAlign='left';
+  // Нижняя труба: крышка находится у верхнего конца.
+  drawPipeBody(pipe.x, pipe.bottom+capH, PIPE_W, GROUND_Y-(pipe.bottom+capH), false);
+  rect(pipe.x-3,pipe.bottom,PIPE_W+6,capH,C.pipe);
+  rect(pipe.x+2,pipe.bottom+3,8,capH-6,C.pipeLight);
+  rect(pipe.x+PIPE_W-7,pipe.bottom+2,5,capH-4,C.pipeDark);
+  ctx.strokeStyle="#315f27"; ctx.lineWidth=2;
+  ctx.strokeRect(pipe.x-2,pipe.bottom+1,PIPE_W+4,capH-2);
 }
 
-// --- Логика ---
-function spawnPipe(){
-  var minTop=60, maxTop=FL-GAP-60;
-  var topH=minTop+Math.random()*(maxTop-minTop);
-  return {x:W+10,topH:topH,botY:topH+GAP,scored:false};
+function drawBird() {
+  // Кадры крыльев нарисованы пиксельными блоками, а не сглаженным овалом.
+  const flapFrame = Math.floor(bird.frame) % 3;
+  ctx.save();
+  ctx.translate(Math.round(bird.x), Math.round(bird.y));
+  ctx.rotate(bird.rotation);
+
+  // Хвост
+  rect(-17,-2,5,4,"#e7a12a");
+  rect(-20,-4,4,3,"#f7c43a");
+  // Тело и его контур
+  rect(-13,-9,21,17,"#543b32");
+  rect(-11,-11,17,19,C.yellow);
+  rect(-8,-13,11,3,"#ffe66a");
+  rect(-7,7,10,3,C.orange);
+  rect(4,-8,5,12,"#eeb52a");
+  // Крыло: три узнаваемых положения
+  if (flapFrame === 0) {
+    rect(-10,-2,10,6,"#d98d22"); rect(-8,-5,8,4,"#f5b52b");
+  } else if (flapFrame === 1) {
+    rect(-11,1,11,5,"#d98d22"); rect(-8,-1,8,5,"#f5b52b");
+  } else {
+    rect(-10,4,10,5,"#d98d22"); rect(-8,2,8,4,"#f5b52b");
+  }
+  // Глаз
+  rect(3,-8,8,9,"#543b32");
+  rect(4,-7,6,7,"#fff");
+  rect(8,-5,3,4,"#252525");
+  rect(9,-5,1,1,"#fff");
+  // Клюв
+  rect(9,-1,8,5,"#543b32");
+  rect(10,0,8,3,C.beak);
+  rect(15,1,3,2,"#d96c22");
+  ctx.restore();
 }
-function pipeHit(b,p){
-  if(b.x+10<p.x||b.x-10>p.x+PW) return false;
-  if(b.y-10<p.topH) return true;
-  if(b.y+10>p.botY) return true;
+
+function resetGame() {
+  score = 0;
+  pipes = [];
+  elapsed = 0;
+  groundOffset = 0;
+  shake = 0;
+  bird = { x: 70, y: 205, vy: 0, rotation: 0, frame: 0 };
+  // Первая труба появляется не сразу, чтобы игрок успел начать.
+  state = State.READY;
+  tip.style.display = "block";
+}
+function startGame() {
+  score = 0; pipes = []; elapsed = 0;
+  bird = { x: 70, y: 205, vy: 0, rotation: 0, frame: 0 };
+  state = State.PLAY;
+  tip.style.display = "block";
+  flap();
+  haptic("medium");
+}
+function flap() {
+  if (state !== State.PLAY) return;
+  // Классический резкий импульс вверх.
+  bird.vy = -4.6;
+  bird.frame = 0;
+  beep(520, .055, "square", .025);
+  haptic("light");
+}
+function gameOver() {
+  if (state !== State.PLAY) return;
+  state = State.OVER;
+  overTimer = 0;
+  shake = 5;
+  tip.style.display = "none";
+  if (score > best) { best = score; saveBest(); }
+  beep(170, .22, "triangle", .045);
+  haptic("heavy");
+}
+
+function spawnPipe() {
+  const minTop = 55;
+  const maxTop = GROUND_Y - PIPE_GAP - 55;
+  const top = minTop + Math.random() * (maxTop - minTop);
+  pipes.push({ x: VW + 4, top, bottom: top + PIPE_GAP, scored: false });
+}
+
+function circleRectCollision(cx, cy, radius, rx, ry, rw, rh) {
+  const nx = Math.max(rx, Math.min(cx, rx + rw));
+  const ny = Math.max(ry, Math.min(cy, ry + rh));
+  const dx = cx - nx, dy = cy - ny;
+  return dx*dx + dy*dy < radius*radius;
+}
+function collision() {
+  // Хитбокс птицы чуть меньше спрайта, как в оригинальной игре.
+  const r = 9;
+  if (bird.y - r < 0 || bird.y + r >= GROUND_Y) return true;
+  for (const p of pipes) {
+    if (circleRectCollision(bird.x,bird.y,r,p.x,0,PIPE_W,p.top-24) ||
+        circleRectCollision(bird.x,bird.y,r,p.x,p.bottom+24,PIPE_W,GROUND_Y-(p.bottom+24)) ||
+        circleRectCollision(bird.x,bird.y,r,p.x-3,p.top-24,PIPE_W+6,24) ||
+        circleRectCollision(bird.x,bird.y,r,p.x-3,p.bottom,PIPE_W+6,24)) return true;
+  }
   return false;
 }
-function die(){
-  if(state!=='play') return;
-  state='over'; overT=Date.now();
-  if(score>best){best=score;try{localStorage.setItem('flappyBest',String(best));}catch(e){}}
-}
-function reset(){
-  bird={x:70,y:H/2,v:0}; pipes=[]; score=0; speed=BASE; state='ready'; overT=0;
-}
-function jump(){
-  if(state==='ready'){state='play';bird.v=JUMP;}
-  else if(state==='play'){bird.v=JUMP;}
-  else if(state==='over'&&Date.now()-overT>600){reset();}
-}
-function update(dt){
-  if(state==='play'){
-    bird.v+=G*dt;
-    bird.y+=bird.v*dt;
-    if(bird.y+12>=FL){bird.y=FL-12;die();return;}
-    if(bird.y<8){bird.y=8;bird.v=0;}
-    speed=Math.min(MAXSP,speed+dt*5);
-    scroll+=speed*dt;
-    for(var i=0;i<pipes.length;i++) pipes[i].x-=speed*dt;
-    if(pipes.length===0||pipes[pipes.length-1].x<W-SP) pipes.push(spawnPipe());
-    if(pipes.length&&pipes[0].x<-PW-8) pipes.shift();
-    for(var i=0;i<pipes.length;i++){
-      if(pipeHit(bird,pipes[i])){die();return;}
-      if(!pipes[i].scored&&pipes[i].x+PW<bird.x){pipes[i].scored=true;score++;}
+
+function update(dt) {
+  const step = Math.min(dt / 16.6667, 2.5);
+  if (state === State.READY) {
+    elapsed += dt;
+    bird.y = 205 + Math.sin(elapsed / 180) * 5;
+    bird.frame += dt / 110;
+    return;
+  }
+  if (state === State.OVER) {
+    overTimer += dt;
+    if (bird.y + 9 < GROUND_Y) {
+      bird.vy = Math.min(8, bird.vy + .25 * step);
+      bird.y += bird.vy * step;
+      bird.rotation = Math.min(1.35, bird.rotation + .07 * step);
     }
-  } else if(state==='ready'){
-    bird.y=H/2+Math.sin(Date.now()/300)*8;
+    if (shake > 0) shake *= .82;
+    return;
+  }
+
+  elapsed += dt;
+  // Настроенная арка полёта: постоянная гравитация + ограничение скорости падения.
+  bird.vy = Math.min(7.5, bird.vy + .25 * step);
+  bird.y += bird.vy * step;
+  bird.rotation = Math.max(-.45, Math.min(1.35, bird.vy * .12));
+  bird.frame += dt / 75;
+  groundOffset = (groundOffset + PIPE_SPEED * step) % 24;
+
+  if (pipes.length === 0 || pipes[pipes.length-1].x < VW - PIPE_SPACING) spawnPipe();
+  for (const p of pipes) {
+    p.x -= PIPE_SPEED * step;
+    if (!p.scored && p.x + PIPE_W < bird.x) {
+      p.scored = true;
+      score++;
+      beep(880, .07, "square", .03);
+      haptic("light");
+    }
+  }
+  pipes = pipes.filter(p => p.x + PIPE_W > -8);
+  if (collision()) gameOver();
+}
+
+function drawScore() {
+  if (state === State.PLAY || state === State.READY) {
+    outlinedText(String(score), VW/2, 58, 34, "#fff", "#5b5147", 4);
   }
 }
-function render(){
-  drawSky();
-  drawMountains(COL.mountFar,130,30,scroll*.15);
-  drawMountains(COL.mountNear,80,22,scroll*.35);
-  for(var i=0;i<pipes.length;i++) drawPillar(pipes[i].x,pipes[i].topH,pipes[i].botY);
+function drawMedal(cx,cy,kind) {
+  const colors = ["#b8b8b8","#d9a441","#e6e6e6","#f2c52d"];
+  const color = colors[kind];
+  // Ленты и круглая медаль в пиксельном стиле.
+  rect(cx-9,cy-2,7,20,"#d94c43");
+  rect(cx+2,cy-2,7,20,"#4779c8");
+  rect(cx-10,cy-3,8,13,"#ef6a58");
+  rect(cx+2,cy-3,8,13,"#6a9be0");
+  ctx.beginPath(); ctx.arc(cx,cy,11,0,Math.PI*2); ctx.fillStyle="#795b35"; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx,cy,9,0,Math.PI*2); ctx.fillStyle=color; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx,cy,5,0,Math.PI*2); ctx.fillStyle="#fff0a0"; ctx.fill();
+}
+function medalLevel(s) {
+  if (s >= 40) return 3;
+  if (s >= 30) return 2;
+  if (s >= 20) return 1;
+  if (s >= 10) return 0;
+  return -1;
+}
+function drawPanel() {
+  if (state === State.READY) {
+    outlinedText("FLAPPY BIRD", VW/2, 125, 23, "#fff", "#543b32", 3);
+    outlinedText("GET READY!", VW/2, 275, 17, "#fff", "#543b32", 3);
+    // Небольшая подсказка-иконка пальца заменена пиксельной стрелкой.
+    rect(VW/2-2,300,4,18,"#fff");
+    rect(VW/2-8,309,16,4,"#fff");
+  }
+  if (state === State.OVER) {
+    // Оригинальная по духу деревянная табличка GAME OVER и score-панель.
+    rect(42,143,204,120,"#543b32");
+    rect(45,146,198,114,"#f5e8b0");
+    rect(49,150,190,106,"#ded2a0");
+    outlinedText("GAME OVER",VW/2,166,19,"#fff","#704c32",3);
+    rect(62,183,164,62,"#fff");
+    rect(65,186,158,56,"#f5f5e8");
+    ctx.textAlign="left"; ctx.textBaseline="middle";
+    ctx.font="bold 10px Arial"; ctx.fillStyle="#776b5b";
+    ctx.fillText("SCORE",77,199);
+    ctx.fillText("BEST",164,199);
+    ctx.textAlign="center"; ctx.font="bold 19px Arial"; ctx.fillStyle="#51473d";
+    ctx.fillText(String(score),102,222);
+    ctx.fillText(String(best),190,222);
+    const medal = medalLevel(score);
+    if (medal >= 0) drawMedal(143,216,medal);
+    outlinedText("TAP TO PLAY",VW/2,291,13,"#fff","#5b5147",2);
+  }
+}
+function render() {
+  ctx.save();
+  if (shake > .3) ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  drawBackground();
+  for (const p of pipes) drawPipe(p);
   drawGround();
   drawBird();
-  if(state!=='ready') drawDigits(String(score),W/2,70,5);
-  if(state==='ready') drawReady();
-  if(state==='over') drawOver();
+  drawScore();
+  drawPanel();
+  ctx.restore();
 }
-function loop(t){
-  if(!lastT) lastT=t;
-  var dt=Math.min(.05,(t-lastT)/1000);
-  lastT=t;
+
+function frameLoop(now) {
+  const dt = lastTime ? Math.min(now-lastTime, 40) : 16.667;
+  lastTime = now;
   update(dt);
   render();
-  requestAnimationFrame(loop);
+  requestAnimationFrame(frameLoop);
 }
 
-// --- Ввод ---
-function onInput(e){e.preventDefault();jump();}
-c.addEventListener('mousedown',onInput);
-c.addEventListener('touchstart',onInput,{passive:false});
-document.addEventListener('keydown',function(e){
-  if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump();}
+function pointerAction(event) {
+  if (event) event.preventDefault();
+  if (state === State.READY) startGame();
+  else if (state === State.PLAY) flap();
+  else if (state === State.OVER) {
+    // Короткая пауза перед рестартом, чтобы игрок успел увидеть результат.
+    if (overTimer > 250) startGame();
+  }
+}
+canvas.addEventListener("pointerdown", pointerAction, { passive: false });
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" || e.code === "ArrowUp") {
+    e.preventDefault(); pointerAction(e);
+  }
+});
+soundButton.addEventListener("pointerdown", e => {
+  e.preventDefault(); e.stopPropagation();
+  muted = !muted;
+  soundButton.textContent = muted ? "×" : "♫";
+  soundButton.style.opacity = muted ? ".55" : "1";
 });
 
-requestAnimationFrame(loop);
+resetGame();
+requestAnimationFrame(frameLoop);
 })();
 </script>
 </body>
